@@ -13,28 +13,37 @@
     #include <string>
     #include <type_traits>
     template <typename...> constexpr bool always_false = false;
-    template<bool Newline, typename... Args> void print_values(std::FILE* stream, Args&&... args) {
-        if constexpr (sizeof...(args) == 0) {
+    template<bool Newline, typename... Args> void print_values(std::FILE* stream, Args&&... args)
+    {
+        if constexpr (sizeof...(args) == 0)
+        {
             if constexpr (Newline) std::fprintf(stream, "\n");
             return;
         }
         std::size_t i = 0;
-        ([&](auto&& value) {
+        ([&](auto&& value)
+        {
             using D = std::decay_t<decltype(value)>;
             if constexpr (std::is_same_v<D, std::string>) std::fprintf(stream, "%s", value.c_str());
             else if constexpr (std::is_convertible_v<D, const char*>) std::fprintf(stream, "%s", static_cast<const char*>(value));
+            else if constexpr (requires { value._obn_to_string().c_str(); })
+            {
+                const auto stringified = value._obn_to_string();
+                std::fprintf(stream, "%s", stringified.c_str());
+            }
             else if constexpr (requires { value.str(); }) std::fprintf(stream, "%s", value.str().c_str());
             else if constexpr (requires { value.to_string(); }) std::fprintf(stream, "%s", value.to_string().c_str());
             else if constexpr (std::is_same_v<D, bool>) std::fprintf(stream, value ? "true" : "false");
             else if constexpr (std::is_same_v<D, char>) std::fprintf(stream, "%c", value);
-            else if constexpr (std::is_integral_v<D>) {
+            else if constexpr (std::is_integral_v<D>)
+            {
                 if constexpr (std::is_signed_v<D>) std::fprintf(stream, "%lld", static_cast<long long>(value));
                 else std::fprintf(stream, "%llu", static_cast<unsigned long long>(value));
             }
             else if constexpr (std::is_floating_point_v<D>) std::fprintf(stream, "%g", static_cast<double>(value));
             else static_assert(always_false<D>, "Unsupported type!");
             std::fprintf(stream, ++i < sizeof...(args) ? " " : (Newline ? "\n" : ""));
-        }(std::forward<Args>(args)), ...);
+    }(std::forward<Args>(args)), ...);
     }
     template<typename... Args> void _obn_print(Args&&... args)
     {
@@ -64,7 +73,8 @@
         {}
         if (ch == EOF) return result;
         result.push_back(static_cast<char>(ch));
-        while ((ch = std::getchar()) != EOF && !std::isspace(ch)) {
+        while ((ch = std::getchar()) != EOF && !std::isspace(ch))
+        {
             result.push_back(static_cast<char>(ch));
         }
         return result;

@@ -36,8 +36,7 @@ std::string sourceLineSnippet(const std::string& source, unsigned line)
     }
     return source.substr(lineStart, lineEnd - lineStart);
 }
-template<typename NodeType>
-std::unique_ptr<NodeType> withLocation(std::unique_ptr<NodeType> node, unsigned line, unsigned column, std::string snippet, std::string fileName)
+template<typename NodeType> std::unique_ptr<NodeType> withLocation(std::unique_ptr<NodeType> node, unsigned line, unsigned column, std::string snippet, std::string fileName)
 {
     node->line = line;
     node->column = column;
@@ -45,8 +44,7 @@ std::unique_ptr<NodeType> withLocation(std::unique_ptr<NodeType> node, unsigned 
     node->fileName = std::move(fileName);
     return node;
 }
-template<typename NodeType>
-std::unique_ptr<NodeType> withLocation(std::unique_ptr<NodeType> node, const Token& token, const std::string& source, const std::string& fileName)
+template<typename NodeType> std::unique_ptr<NodeType> withLocation(std::unique_ptr<NodeType> node, const Token& token, const std::string& source, const std::string& fileName)
 {
     return withLocation(std::move(node), token.row, token.col, sourceLineSnippet(source, token.row), fileName);
 }
@@ -72,26 +70,56 @@ bool Parser::isFunctionDeclaration() const
         return false;
     }
     ++offset;
-
-    if (this->peek(offset).kind == TokenKind::tok_lt)
+    if (this->peek(offset).kind == TokenKind::tok_open_paren)
     {
         unsigned genericDepth = 0;
         do
         {
             const std::uint8_t kind = this->peek(offset).kind;
-            if (kind == TokenKind::tok_lt)
+            if (kind == TokenKind::tok_open_paren)
             {
                 ++genericDepth;
             }
-            else if (kind == TokenKind::tok_gt)
+            else if (kind == TokenKind::tok_closed_paren)
             {
                 --genericDepth;
             }
             ++offset;
         } while (genericDepth > 0 && this->peek(offset - 1).kind != TokenKind::tok_eof);
     }
-
     return this->peek(offset).kind == TokenKind::tok_ident && this->peek(offset + 1).kind == TokenKind::tok_open_paren;
+}
+bool Parser::isVariableDeclaration() const
+{
+    unsigned offset = 0;
+    if (this->peek(offset).kind == TokenKind::tok_const)
+    {
+        ++offset;
+    }
+    const std::uint8_t typeKind = this->peek(offset).kind;
+    if (typeKind != TokenKind::tok_ident && typeKind != TokenKind::tok_predefined_type)
+    {
+        return false;
+    }
+    ++offset;
+    if (this->peek(offset).kind == TokenKind::tok_open_paren)
+    {
+        unsigned genericDepth = 0;
+        do
+        {
+            const std::uint8_t kind = this->peek(offset).kind;
+            if (kind == TokenKind::tok_open_paren)
+            {
+                ++genericDepth;
+            }
+            else if (kind == TokenKind::tok_closed_paren)
+            {
+                --genericDepth;
+            }
+            ++offset;
+        } while (genericDepth > 0 && this->peek(offset - 1).kind != TokenKind::tok_eof);
+    }
+    return this->peek(offset).kind == TokenKind::tok_ident && this->peek(offset + 1).kind == TokenKind::tok_eq;
 }
 Token Parser::currentToken() const
 {
@@ -127,7 +155,7 @@ bool Parser::hasTokens() const
 }
 std::unique_ptr<Expr> Parser::parseExpr()
 {
-    return this->parseAdditiveExpr();
+    return this->parseComparativeExpr();
 }
 // == Prescidence: ==
 // MemberExpr
@@ -143,7 +171,7 @@ std::unique_ptr<Expr> Parser::parseCallExpr()
     const Token tk = this->currentToken();
     if (tk.kind != TokenKind::tok_ident || this->peek(1).kind != TokenKind::tok_open_paren)
     {
-        return this->parsePrimaryExpr();
+        return this->parseComparativeExpr();
     }
     this->advance();
     const std::string name = tk.value;
@@ -158,11 +186,63 @@ std::unique_ptr<Expr> Parser::parseCallExpr()
         }
     }
     this->advance();
-    // TODO: add generics
+    std::vector<std::unique_ptr<TypeStmt>> generics = {};
+    if (this->currentTokenKind() == TokenKind::tok_open_paren)
+    {
+        while (this->currentTokenKind() != TokenKind::tok_closed_paren)
+        {
+            if (this->currentTokenKind() != TokenKind::tok_eof)
+            {
+                error(1, ErrorType::err_unexpected_token, "Incomplete generics on function call!", this->currentToken().col, this->currentToken().row, currentLineSnippet(), this->fileName);
+                return withLocation(std::make_unique<CallExpr>(CallExpr{
+                    name,
+                    std::move(args),
+                    std::move(generics)
+                }), tk, this->source, this->fileName);
+            }
+            if (this->currentTokenKind() == TokenKind::tok_newline)
+            {
+                this->advance();
+                continue;
+            }
+            generics.push_back(this->parseTypeStmt());
+            if (this->currentTokenKind() != TokenKind::tok_closed_paren)
+            {
+                this->expect(TokenKind::tok_comma);
+            }
+        }
+    }
     return withLocation(std::make_unique<CallExpr>(CallExpr{
         name,
-        std::move(args)
+        std::move(args),
+        std::move(generics)
     }), tk, this->source, this->fileName);
+}
+std::unique_ptr<Expr> Parser::parseComparativeExpr()
+{
+    std::unique_ptr<Expr> left = this->parseAdditiveExpr();
+    if (!left)
+    {
+        return nullptr;
+    }
+    while (this->currentTokenKind() == TokenKind::tok_lt || this->currentTokenKind() == TokenKind::tok_lt_eq || this->currentTokenKind() == TokenKind::tok_gt || this->currentTokenKind() == TokenKind::tok_gt_eq || this->currentTokenKind() == TokenKind::tok_eq_eq || this->currentTokenKind() == TokenKind::tok_not_eq)
+    {
+        const std::uint8_t op = this->advance().kind;
+        std::unique_ptr<Expr> right = this->parseAdditiveExpr();
+        if (!right)
+        {
+            return nullptr;
+        }
+        const unsigned line = left->line;
+        const unsigned column = left->column;
+        const std::string snippet = left->snippet;
+        left = withLocation(std::make_unique<BinaryExpr>(BinaryExpr{
+            std::move(left),
+            op,
+            std::move(right)
+        }), line, column, snippet, this->fileName);
+    }
+    return std::move(left);
 }
 std::unique_ptr<Expr> Parser::parseExponentialExpr()
 {
@@ -284,6 +364,64 @@ std::unique_ptr<Expr> Parser::parsePrimaryExpr()
         }
     }
 }
+std::pair<std::unique_ptr<Expr>, std::unique_ptr<BlockStmt>> Parser::parseIfCondition(bool isElse)
+{
+    this->advance();
+    std::unique_ptr<Expr> expr = std::make_unique<BooleanExpr>(BooleanExpr{true});
+    if (!isElse)
+    {
+        expr = this->parseExpr();
+    }
+    if (this->currentTokenKind() != TokenKind::tok_newline || this->peek(1).kind != TokenKind::tok_indent)
+    {
+        return std::make_pair(std::move(expr), std::make_unique<BlockStmt>(BlockStmt{{}}));
+    }
+    this->advance();
+    this->advance();
+    std::vector<std::unique_ptr<Stmt>> body = {};
+    while (this->currentTokenKind() != TokenKind::tok_dedent && this->currentTokenKind() != TokenKind::tok_eof)
+    {
+        std::unique_ptr<Stmt> statement = this->parseStmt();
+        if (!statement)
+        {
+            break;
+        }
+        body.push_back(std::move(statement));
+    }
+    if (this->currentTokenKind() == TokenKind::tok_dedent)
+    {
+        this->advance();
+    }
+    return std::make_pair(std::move(expr), std::make_unique<BlockStmt>(BlockStmt{std::move(body)}));
+}
+std::unique_ptr<IfStmt> Parser::parseIfStmt()
+{
+    std::vector<std::pair<std::unique_ptr<Expr>, std::unique_ptr<BlockStmt>>> conditions = {};
+    const Token tk = this->currentToken();
+    bool firstCondition = true;
+    while (this->currentTokenKind() == TokenKind::tok_if || this->currentTokenKind() == TokenKind::tok_elseif || this->currentTokenKind() == TokenKind::tok_else)
+    {
+        const std::uint8_t kind = this->currentTokenKind();
+        if (firstCondition && kind != TokenKind::tok_if)
+        {
+            const Token unexpected = this->currentToken();
+            error(1, ErrorType::err_unexpected_token, "Cannot use " + unexpected.value + " without a condition! Try using \"if\" instead.", unexpected.col, unexpected.row, this->currentLineSnippet(), this->fileName);
+            return nullptr;
+        }
+        std::pair<std::unique_ptr<Expr>, std::unique_ptr<BlockStmt>> condition = this->parseIfCondition(kind == TokenKind::tok_else);
+        if (!condition.first || !condition.second)
+        {
+            return nullptr;
+        }
+        conditions.push_back(std::move(condition));
+        firstCondition = false;
+        if (kind == TokenKind::tok_else)
+        {
+            return withLocation(std::make_unique<IfStmt>(std::move(conditions)), tk, this->source, this->fileName);
+        }
+    }
+    return withLocation(std::make_unique<IfStmt>(std::move(conditions)), tk, this->source, this->fileName);
+}
 std::unique_ptr<TypeStmt> Parser::parseTypeStmt()
 {
     const Token tk = this->advance();
@@ -291,13 +429,32 @@ std::unique_ptr<TypeStmt> Parser::parseTypeStmt()
     {
         error(1, ErrorType::err_unexpected_token, "Did not expect token \"" + tk.value + "\" in variable definition!", tk.col, tk.row, currentLineSnippet(), this->fileName);
     }
-    if (this->peek(1).kind == TokenKind::tok_open_paren)
+    std::vector<std::unique_ptr<TypeStmt>> generics = {};
+    if (this->currentTokenKind() == TokenKind::tok_open_paren)
     {
-        // TODO: add generics
+        this->advance();
+        while (this->currentTokenKind() != TokenKind::tok_closed_paren && this->currentTokenKind() != TokenKind::tok_eof)
+        {
+            if (this->currentTokenKind() == TokenKind::tok_newline)
+            {
+                this->advance();
+                continue;
+            }
+            std::unique_ptr<TypeStmt> generic = this->parseTypeStmt();
+            generics.push_back(std::move(generic));
+            if (this->currentTokenKind() == TokenKind::tok_comma)
+            {
+                this->advance();
+            }
+        }
+        if (this->currentTokenKind() == TokenKind::tok_closed_paren)
+        {
+            this->advance();
+        }
     }
     return withLocation(std::make_unique<TypeStmt>(TypeStmt{
         tk.value,
-        {}
+        std::move(generics)
     }), tk, this->source, this->fileName);
 }
 std::unique_ptr<VarDeclarationStmt> Parser::parseVarDeclarationStmt()
@@ -323,6 +480,55 @@ std::unique_ptr<VarDeclarationStmt> Parser::parseVarDeclarationStmt()
         std::move(expr)
     }), start, this->source, this->fileName);
 }
+std::unique_ptr<WhileStmt> Parser::parseWhileStmt()
+{
+    const Token tk = this->advance();
+    std::unique_ptr<Expr> expr = this->parseExpr();
+    if (this->currentTokenKind() != TokenKind::tok_newline || this->peek(1).kind != TokenKind::tok_indent)
+    {
+        return withLocation(std::make_unique<WhileStmt>(std::move(expr), std::make_unique<BlockStmt>(BlockStmt{{}})), tk, this->source, this->fileName);
+    }
+    std::vector<std::unique_ptr<Stmt>> body = {};
+    while (this->currentTokenKind() != TokenKind::tok_dedent && this->currentTokenKind() != TokenKind::tok_eof)
+    {
+        std::unique_ptr<Stmt> statement = this->parseStmt();
+        if (statement)
+        {
+            body.push_back(std::move(statement));
+        }
+    }
+    if (this->currentTokenKind() == TokenKind::tok_dedent)
+    {
+        this->advance();
+    }
+    return withLocation(std::make_unique<WhileStmt>(std::move(expr), std::make_unique<BlockStmt>(BlockStmt{std::move(body)})), tk, this->source, this->fileName);
+}
+std::unique_ptr<ForStmt> Parser::parseForStmt()
+{
+    const Token tk = this->advance();
+    std::unique_ptr<TypeStmt> type = this->parseTypeStmt();
+    const std::string ident = this->expect(TokenKind::tok_ident).value;
+    this->expect(TokenKind::tok_in);
+    std::unique_ptr<Expr> expr = this->parseExpr();
+    if (this->currentTokenKind() != TokenKind::tok_newline || this->peek(1).kind != TokenKind::tok_indent)
+    {
+        return withLocation(std::make_unique<ForStmt>(std::move(type), ident, std::move(expr), std::make_unique<BlockStmt>(BlockStmt{{}})), tk, this->source, this->fileName);
+    }
+    std::vector<std::unique_ptr<Stmt>> body = {};
+    while (this->currentTokenKind() != TokenKind::tok_dedent && this->currentTokenKind() != TokenKind::tok_eof)
+    {
+        std::unique_ptr<Stmt> statement = this->parseStmt();
+        if (statement)
+        {
+            body.push_back(std::move(statement));
+        }
+    }
+    if (this->currentTokenKind() == TokenKind::tok_dedent)
+    {
+        this->advance();
+    }
+    return withLocation(std::make_unique<ForStmt>(std::move(type), ident, std::move(expr), std::make_unique<BlockStmt>(BlockStmt{std::move(body)})), tk, this->source, this->fileName);
+}
 std::unique_ptr<FuncDeclarationStmt> Parser::parseFuncDeclarationStmt()
 {
     const Token start = this->currentToken();
@@ -346,15 +552,48 @@ std::unique_ptr<FuncDeclarationStmt> Parser::parseFuncDeclarationStmt()
         args.push_back(std::make_pair(std::move(argtype), argname));
     }
     this->advance();
-    // TODO: add generics
+    std::vector<std::string> generics = {};
     if (this->currentTokenKind() == TokenKind::tok_open_paren)
-    {}
+    {
+        this->advance();
+        while (this->currentTokenKind() != TokenKind::tok_open_paren)
+        {
+            if (this->currentTokenKind() == TokenKind::tok_eof)
+            {
+                error(1, ErrorType::err_unexpected_token, "Incomplete function definition generics! Try adding a \")\".", this->currentToken().col, this->currentToken().row, currentLineSnippet(), this->fileName);
+                return withLocation(std::make_unique<FuncDeclarationStmt>(FuncDeclarationStmt{
+                    name,
+                    std::move(type),
+                    std::move(generics),
+                    std::move(args),
+                    withLocation(std::make_unique<BlockStmt>(BlockStmt{
+                        {}
+                    }), start, this->source, this->fileName)
+                }), start, this->source, this->fileName);
+            }
+            switch (this->currentTokenKind())
+            {
+                case TokenKind::tok_newline:
+                    this->advance();
+                    break;
+                default:
+                {
+                    const std::string name = this->expect(TokenKind::tok_ident).value;
+                    if (this->peek(1).kind != TokenKind::tok_closed_bracket)
+                    {
+                        this->expect(TokenKind::tok_comma);
+                    }
+                    generics.push_back(name);
+                }
+            }
+        }
+    }
     if (this->currentTokenKind() != TokenKind::tok_newline)
     {
         return withLocation(std::make_unique<FuncDeclarationStmt>(FuncDeclarationStmt{
             name,
             std::move(type),
-            {},
+            std::move(generics),
             std::move(args),
             withLocation(std::make_unique<BlockStmt>(BlockStmt{
                 {}
@@ -367,7 +606,7 @@ std::unique_ptr<FuncDeclarationStmt> Parser::parseFuncDeclarationStmt()
         return withLocation(std::make_unique<FuncDeclarationStmt>(FuncDeclarationStmt{
             name,
             std::move(type),
-            {},
+            std::move(generics),
             std::move(args),
             withLocation(std::make_unique<BlockStmt>(BlockStmt{
                 {}
@@ -393,7 +632,7 @@ std::unique_ptr<FuncDeclarationStmt> Parser::parseFuncDeclarationStmt()
     return withLocation(std::make_unique<FuncDeclarationStmt>(FuncDeclarationStmt{
         name,
         std::move(type),
-        {},
+        std::move(generics),
         std::move(args),
         std::move(stmt)
     }), start, this->source, this->fileName);
@@ -416,6 +655,17 @@ std::unique_ptr<ImportStmt> Parser::parseImportStmt()
     const std::string importPath = this->expect(TokenKind::tok_string).value;
     return withLocation(std::make_unique<ImportStmt>(ImportStmt{
         importPath.empty() ? "" : importPath.substr(1)
+    }), start, this->source, this->fileName);
+}
+std::unique_ptr<VarAssignmentStmt> Parser::parseVarAssignmentStmt()
+{
+    const Token start = this->advance();
+    const std::uint8_t op = this->advance().kind;
+    std::unique_ptr<Expr> expr = this->parseExpr();
+    return withLocation(std::make_unique<VarAssignmentStmt>(VarAssignmentStmt{
+        start.value,
+        op,
+        std::move(expr)
     }), start, this->source, this->fileName);
 }
 std::unique_ptr<Stmt> Parser::parseStmt()
@@ -441,6 +691,38 @@ std::unique_ptr<Stmt> Parser::parseStmt()
             return this->parseReturnStmt();
         case TokenKind::tok_import:
             return this->parseImportStmt();
+        case TokenKind::tok_if:
+        case TokenKind::tok_elseif:
+        case TokenKind::tok_else:
+            return this->parseIfStmt();
+        case TokenKind::tok_while:
+            return this->parseWhileStmt();
+        case TokenKind::tok_for:
+            return this->parseForStmt();
+        case TokenKind::tok_ident:
+            if (this->isFunctionDeclaration())
+            {
+                return this->parseFuncDeclarationStmt();
+            }
+            if (this->isVariableDeclaration())
+            {
+                return this->parseVarDeclarationStmt();
+            }
+            switch (this->peek(1).kind)
+            {
+                case TokenKind::tok_eq:
+                case TokenKind::tok_plus_eq:
+                case TokenKind::tok_minus_eq:
+                case TokenKind::tok_star_eq:
+                case TokenKind::tok_slash_eq:
+                case TokenKind::tok_percent_eq:
+                case TokenKind::tok_caret_eq:
+                case TokenKind::tok_hash_eq:
+                    return this->parseVarAssignmentStmt();
+                default:
+                    break;
+            }
+            // fallthrough
         default:
         {
             std::unique_ptr<Expr> expr = this->parseExpr();

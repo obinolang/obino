@@ -109,7 +109,7 @@ int main(int argc, char** argv)
         return 1;
     }
     Core core(argv[1]);
-    const std::string generated = generate(core, std::move(program));
+    const std::string generated = generate(core, std::move(program), true);
     if (has_errors())
     {
         print_errors();
@@ -122,7 +122,18 @@ int main(int argc, char** argv)
         return 1;
     }
     const std::string temporarySourcePath = std::string(temporarySource) + ".cpp";
-    const std::string generatedSource = core.get_result() + "\n" + generated + "int main(){_obn_main();return 0;}";
+    std::string generatedSource = core.get_result() + "\n" + generated;
+    static const std::string mainForward = "void _obn_main();";
+    static const std::string mainDefinition = "void _obn_main(const _obn_list<std::string>&_obn_args)";
+    if (generatedSource.find(mainForward) != std::string::npos)
+    {
+        generatedSource.replace(generatedSource.find(mainForward), mainForward.size(), mainDefinition + ";");
+    }
+    if (generatedSource.find("void _obn_main()") != std::string::npos)
+    {
+        generatedSource.replace(generatedSource.find("void _obn_main()"), std::string("void _obn_main()").size(), mainDefinition);
+    }
+    generatedSource += "\nint main(int argc,char**argv){static const _obn_list<std::string>_obn_args(argc,argv);_obn_main(_obn_args);return 0;}";
     std::FILE* const sourceFile = std::fopen(temporarySourcePath.c_str(), "wbx");
     if (!sourceFile)
     {

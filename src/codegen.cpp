@@ -46,12 +46,13 @@ void req(Core &core, const std::string &dependency)
 std::string decl_func_args(Core& core, std::vector<std::pair<std::unique_ptr<TypeStmt>, std::string>> args)
 {
     std::string stringifiedArgs;
-    unsigned loops = 0;
+    const std::size_t argCount = args.size();
+    std::size_t loops = 0;
     for (auto& arg : args)
     {
         ++loops;
         stringifiedArgs += evaluate_type_stmt(core, std::move(arg.first)) + " " + arg.second;
-        if (loops != std::move(args).size())
+        if (loops != argCount)
         {
             stringifiedArgs += ",";
         }
@@ -102,21 +103,54 @@ std::string decl_var(Core& core, const bool constant, const std::string& name, c
 }
 std::string evaluate_type_stmt(Core& core, std::unique_ptr<TypeStmt> stmt)
 {
-    // TODO: add generics
+    std::string result = "";
     if (stmt->name == "string")
     {
         req(core, "string");
-        return "std::string";
+        result = "std::string";
     }
-    if (stmt->name == "float")
+    else if (stmt->name == "float")
     {
-        return "double";
+        result = "double";
     }
-    if (stmt->name == "int" || stmt->name == "void")
+    else if (stmt->name == "natural")
     {
-        return stmt->name;
+        req(core, "cstdint");
+        result = "std::uint32_t";
     }
-    return "_obn_" + stmt->name;
+    else if (stmt->name == "int")
+    {
+        req(core, "cstdint");
+        result = "std::int32_t";
+    }
+    else if (stmt->name == "boolean")
+    {
+        result = "bool";
+    }
+    else if (stmt->name == "void")
+    {
+        result = stmt->name;
+    }
+    else
+    {
+        result = "_obn_" + stmt->name;
+    }
+    if (stmt->generics.size() > 0)
+    {
+        result += '<';
+        unsigned i = 0;
+        for (auto& generic : stmt->generics)
+        {
+            result += evaluate_type_stmt(core, std::move(generic));
+            ++i;
+            if (i != stmt->generics.size())
+            {
+                result += ',';
+            }
+        }
+        result += '>';
+    }
+    return result;
 }
 std::string evaluate_func_decl_stmt(Core& core, std::unique_ptr<FuncDeclarationStmt> stmt)
 {
@@ -127,8 +161,28 @@ std::string evaluate_func_decl_stmt(Core& core, std::unique_ptr<FuncDeclarationS
     }
     const std::string type = evaluate_type_stmt(core, std::move(stmt->type));
     const std::string args = decl_func_args(core, std::move(stmt->args));
-    core.forward_declarations += type + " _obn_" + stmt->identifier + "(" + args + ");";
-    return type + " _obn_" + stmt->identifier + "(" + args + "){" + content + "}";
+    if (stmt->generics.size() > 0)
+    {
+        std::string temp = "template<";
+        unsigned i = 0;
+        for (auto& generic : stmt->generics)
+        {
+            temp += "class " + generic;
+            ++i;
+            if (i < stmt->generics.size())
+            {
+                temp += ',';
+            }
+        }
+        temp += '>';
+        core.forward_declarations += temp + type + " _obn_" + stmt->identifier + "(" + args + ");";
+        return temp + type + " _obn_" + stmt->identifier + "(" + args + "){" + content + "}";
+    }
+    else
+    {
+        core.forward_declarations += type + " _obn_" + stmt->identifier + "(" + args + ");";
+        return type + " _obn_" + stmt->identifier + "(" + args + "){" + content + "}";
+    }
 }
 std::string evaluate_var_decl_stmt(Core& core, std::unique_ptr<VarDeclarationStmt> stmt)
 {
@@ -142,10 +196,15 @@ std::string evaluate_return_stmt(Core& core, std::unique_ptr<ReturnStmt> stmt)
     }
     return decl_ret(evaluate_expr(core, std::move(stmt->value)));
 }
-std::string generate(Core& core, BlockStmt block)
+std::string generate(Core& core, BlockStmt block, bool first = true)
 {
     std::string res;
+    req(core, "string");
     res.reserve(block.body.size() * 16);
+    if (first)
+    {
+        res += evaluate_import_stmt(core, std::make_unique<ImportStmt>(ImportStmt{"@default"}));
+    }
     for (auto& ptr : block.body)
     {
         res += evaluate_stmt(core, std::move(ptr));
@@ -179,6 +238,36 @@ std::string evaluate_stmt(Core& core, std::unique_ptr<Stmt> stmt)
         stmt.release();
         return evaluate_import_stmt(core, std::unique_ptr<ImportStmt>(import));
     }
+    else if (auto block = dynamic_cast<BlockStmt*>(stmt.get()))
+    {
+        stmt.release();
+        std::string body = "";
+        for (auto& statement : block->body)
+        {
+            body += evaluate_stmt(core, std::move(statement));
+        }
+        return body;
+    }
+    else if (auto ifelse = dynamic_cast<IfStmt*>(stmt.get()))
+    {
+        stmt.release();
+        return evaluate_if_stmt(core, std::unique_ptr<IfStmt>(ifelse));
+    }
+    else if (auto assign = dynamic_cast<VarAssignmentStmt*>(stmt.get()))
+    {
+        stmt.release();
+        return evaluate_var_assignment_stmt(core, std::unique_ptr<VarAssignmentStmt>(assign));
+    }
+    else if (auto whileloop = dynamic_cast<WhileStmt*>(stmt.get()))
+    {
+        stmt.release();
+        return evaluate_while_stmt(core, std::unique_ptr<WhileStmt>(whileloop));
+    }
+    else if (auto forloop = dynamic_cast<ForStmt*>(stmt.get()))
+    {
+        stmt.release();
+        return evaluate_for_stmt(core, std::unique_ptr<ForStmt>(forloop));
+    }
     stmt.release();
     return "UNIMPLEMENTED";
 }
@@ -208,21 +297,31 @@ std::string evaluate_expr(Core& core, std::unique_ptr<Expr> expr)
     }
     if (auto expr2 = dynamic_cast<SymbolExpr*>(expr.get()))
     {
-        const std::string value = expr2->value;
         expr.release();
+        const std::string value = "_obn_" + expr2->value;
         return value;
     }
     if (auto expr2 = dynamic_cast<StringExpr*>(expr.get()))
     {
-        const std::string value = expr2->value;
+        std::string escaped = expr2->value;
+        std::string result = "\"";
+        for (char character : escaped)
+        {
+            if (character == '\\' || character == '"')
+            {
+                result += '\\';
+            }
+            result += character;
+        }
+        result += "\"";
         expr.release();
-        return value + "\"";
+        return result;
     }
     if (auto expr2 = dynamic_cast<BooleanExpr*>(expr.get()))
     {
         const bool value = expr2->value;
         expr.release();
-        return std::to_string(value);
+        return value ? "1" : "0";
     }
     expr.release();
     return "UNIMPLEMENTED";
@@ -243,24 +342,112 @@ std::string evaluate_binary_expr(Core& core, BinaryExpr* expr)
             return decl_mod(evaluate_expr(core, std::move(expr->left)), evaluate_expr(core, std::move(expr->right)));
         case TokenKind::tok_caret:
             return decl_pow(core, evaluate_expr(core, std::move(expr->left)), evaluate_expr(core, std::move(expr->right)));
-        default: // TokenKind::tok_hash
+        case TokenKind::tok_hash:
             return decl_root(core, evaluate_expr(core, std::move(expr->left)), evaluate_expr(core, std::move(expr->right)));
+        case TokenKind::tok_gt:
+            return "(" + evaluate_expr(core, std::move(expr->left)) + ">" + evaluate_expr(core, std::move(expr->right)) + ")";
+        case TokenKind::tok_gt_eq:
+            return "(" + evaluate_expr(core, std::move(expr->left)) + ">=" + evaluate_expr(core, std::move(expr->right)) + ")";
+        case TokenKind::tok_lt:
+            return "(" + evaluate_expr(core, std::move(expr->left)) + "<" + evaluate_expr(core, std::move(expr->right)) + ")";
+        case TokenKind::tok_lt_eq:
+            return "(" + evaluate_expr(core, std::move(expr->left)) + "<=" + evaluate_expr(core, std::move(expr->right)) + ")";
+        case TokenKind::tok_eq_eq:
+            return "(" + evaluate_expr(core, std::move(expr->left)) + "==" + evaluate_expr(core, std::move(expr->right)) + ")";
+        default: // TokenKind::tok_not_eq
+            return "(" + evaluate_expr(core, std::move(expr->left)) + "!=" + evaluate_expr(core, std::move(expr->right)) + ")";
     }
+}
+std::string evaluate_var_assignment_stmt(Core& core, std::unique_ptr<VarAssignmentStmt> stmt)
+{
+    std::string result = "_obn_" + stmt->identifier;
+    switch (stmt->op)
+    {
+        case TokenKind::tok_eq:
+            result += "=";
+            break;
+        case TokenKind::tok_plus_eq:
+            result += "+=";
+            break;
+        case TokenKind::tok_minus_eq:
+            result += "-=";
+            break;
+        case TokenKind::tok_star_eq:
+            result += "*=";
+            break;
+        case TokenKind::tok_slash_eq:
+            result += "/=";
+            break;
+        case TokenKind::tok_percent_eq:
+            result += "%=";
+            break;
+        case TokenKind::tok_caret_eq:
+            result += "^=";
+            break;
+        default: // TokenKind::tok_hash_eq
+            result += "#=";
+            break;
+    }
+    result += evaluate_expr(core, std::move(stmt->value));
+    return result + ";";
+}
+std::string evaluate_if_stmt(Core& core, std::unique_ptr<IfStmt> stmt)
+{
+    unsigned i = 0;
+    std::string result = "";
+    for (auto& condition : stmt->conditions)
+    {
+        ++i;
+        if (i == 1)
+        {
+            result += "if(" + evaluate_expr(core, std::move(condition.first)) + "){" + evaluate_stmt(core, std::move(condition.second)) + "}";
+        }
+        else
+        {
+            result += "else if(" + evaluate_expr(core, std::move(condition.first)) + "){" + evaluate_stmt(core, std::move(condition.second)) + "}";
+        }
+    }
+    return result;
+}
+std::string evaluate_while_stmt(Core& core, std::unique_ptr<WhileStmt> stmt)
+{
+    return "while(" + evaluate_expr(core, std::move(stmt->expr)) + "){" + evaluate_stmt(core, std::move(stmt->body)) + "}";
+}
+std::string evaluate_for_stmt(Core& core, std::unique_ptr<ForStmt> stmt)
+{
+    return "for(const " + evaluate_type_stmt(core, std::move(stmt->type)) + "&_obn_" + stmt->ident + ":" + evaluate_expr(core, std::move(stmt->iterable)) + "){" + evaluate_stmt(core, std::move(stmt->block)) + '}';
 }
 std::string evaluate_call_expr(Core &core, CallExpr *expr)
 {
     std::string args = "";
-    unsigned loops = 0;
-    for (auto& arg : std::move(expr->args))
+    const std::size_t argCount = expr->args.size();
+    std::size_t loops = 0;
+    for (auto& arg : expr->args)
     {
         ++loops;
         args += evaluate_expr(core, std::move(arg));
-        if (loops != std::move(expr->args).size())
+        if (loops != argCount)
         {
             args += ",";
         }
     }
-    return "(_obn_" + expr->name + "(" + args + "))";
+    if (expr->generics.size() > 0)
+    {
+        std::string temp = "<";
+        unsigned i = 0;
+        for (auto& generic : expr->generics)
+        {
+            temp += evaluate_type_stmt(core, std::move(generic));
+            ++i;
+            if (i < expr->generics.size())
+            {
+                temp += ',';
+            }
+        }
+        temp += '>';
+        return "(_obn_" + expr->name + temp + '(' + args + "))";
+    }
+    return "(_obn_" + expr->name + '(' + args + "))";
 }
 std::string decl_block(std::vector<std::string> block)
 {
@@ -353,6 +540,6 @@ namespace
         {
             return "";
         }
-        return generate(core, std::move(block));
+        return generate(core, std::move(block), false);
     }
 }

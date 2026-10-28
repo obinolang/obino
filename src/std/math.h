@@ -1,6 +1,16 @@
+/*
+ * Copyright (c) 2026 Obdotgit
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * https://eclipse.org.
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ */
 #ifndef STDLIB_MATH_H
     #define STDLIB_MATH_H
     #include <cmath>
+    #include <cstdint>
     #include <numeric>
     constexpr double _obn_abs(double n)
     {
@@ -138,11 +148,11 @@
     {
         return std::atan2(y, x);
     }
-    constexpr double _obn_gcd(double n, double m)
+    constexpr std::int32_t _obn_gcd(std::int32_t n, std::int32_t m)
     {
         return std::gcd(n, m);
     }
-    constexpr double _obn_lcm(double n, double m)
+    constexpr std::int32_t _obn_lcm(std::int32_t n, std::int32_t m)
     {
         return std::lcm(n, m);
     }

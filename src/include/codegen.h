@@ -41,12 +41,17 @@
     std::string decl_pow(Core& core, const std::string& lhs, const std::string& rhs);
     std::string decl_root(Core& core, const std::string& lhs, const std::string& rhs);
     std::string decl_var(Core& core, const bool constant, const std::string& name, const std::string& type, const std::string& value);
-    std::string generate(Core& core, BlockStmt block);
+    std::string generate(Core& core, BlockStmt block, bool first);
     std::string evaluate_stmt(Core& core, std::unique_ptr<Stmt> stmt);
     std::string evaluate_type_stmt(Core& core, std::unique_ptr<TypeStmt> stmt);
+    std::string evaluate_if_stmt(Core& core, std::unique_ptr<IfStmt> stmt);
     std::string evaluate_func_decl_stmt(Core& core, std::unique_ptr<FuncDeclarationStmt> stmt);
     std::string evaluate_return_stmt(Core& core, std::unique_ptr<ReturnStmt> stmt);
     std::string evaluate_expr(Core& core, std::unique_ptr<Expr> expr);
     std::string evaluate_binary_expr(Core& core, BinaryExpr* expr);
     std::string evaluate_call_expr(Core& core, CallExpr* expr);
+    std::string decl_func_args(Core& core, std::vector<std::pair<std::unique_ptr<TypeStmt>, std::string>> args);
+    std::string evaluate_var_assignment_stmt(Core& core, std::unique_ptr<VarAssignmentStmt> stmt);
+    std::string evaluate_while_stmt(Core& core, std::unique_ptr<WhileStmt> stmt);
+    std::string evaluate_for_stmt(Core& core, std::unique_ptr<ForStmt> stmt);
 #endif

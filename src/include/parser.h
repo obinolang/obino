@@ -69,11 +69,19 @@
         BinaryExpr(std::unique_ptr<Expr> left, std::uint8_t op, std::unique_ptr<Expr> right) : left(std::move(left)), op(std::move(op)), right(std::move(right))
         {}
     };
+    struct TypeStmt : Stmt
+    {
+        std::string name;
+        std::vector<std::unique_ptr<TypeStmt>> generics;
+        TypeStmt(std::string name, std::vector<std::unique_ptr<TypeStmt>> generics) : name(name), generics(std::move(generics))
+        {}
+    };
     struct CallExpr : Expr
     {
         std::string name;
         std::vector<std::unique_ptr<Expr>> args;
-        CallExpr(std::string name, std::vector<std::unique_ptr<Expr>> args) : name(name), args(std::move(args))
+        std::vector<std::unique_ptr<TypeStmt>> generics;
+        CallExpr(std::string name, std::vector<std::unique_ptr<Expr>> args, std::vector<std::unique_ptr<TypeStmt>> generics) : name(name), args(std::move(args)), generics(std::move(generics))
         {}
     };
     struct BlockStmt : Stmt
@@ -88,13 +96,6 @@
         ExpressionStmt(std::unique_ptr<Expr> expression) : expression(std::move(expression))
         {}
     };
-    struct TypeStmt : Stmt
-    {
-        std::string name;
-        std::vector<std::unique_ptr<TypeStmt>> generics;
-        TypeStmt(std::string name, std::vector<std::unique_ptr<TypeStmt>> generics) : name(name), generics(std::move(generics))
-        {}
-    };
     struct VarDeclarationStmt : Stmt
     {
         bool constant;
@@ -104,23 +105,12 @@
         VarDeclarationStmt(bool constant, std::string identifier, std::unique_ptr<TypeStmt> type, std::unique_ptr<Expr> value) : constant(constant), identifier(identifier), type(std::move(type)), value(std::move(value))
         {}
     };
-    enum VarAssignmentKind
-    {
-        equals,
-        plus_equals,
-        minus_equals,
-        star_equals,
-        slash_equals,
-        percent_equals,
-        caret_equals,
-        hash_equals
-    };
-    struct VarAssigmentStmt : Stmt
+    struct VarAssignmentStmt : Stmt
     {
         std::string identifier;
         std::uint8_t op;
         std::unique_ptr<Expr> value;
-        VarAssigmentStmt(std::string identifier, std::uint8_t op, std::unique_ptr<Expr> value) : identifier(identifier), op(op), value(std::move(value))
+        VarAssignmentStmt(std::string identifier, std::uint8_t op, std::unique_ptr<Expr> value) : identifier(identifier), op(op), value(std::move(value))
         {}
     };
     struct FuncDeclarationStmt : Stmt
@@ -130,7 +120,7 @@
         std::vector<std::string> generics;
         std::vector<std::pair<std::unique_ptr<TypeStmt>, std::string>> args;
         std::unique_ptr<BlockStmt> block;
-        FuncDeclarationStmt(std::string identifier, std::unique_ptr<TypeStmt> type, std::vector<std::string> generics, std::vector<std::pair<std::unique_ptr<TypeStmt>, std::string>> args, std::unique_ptr<BlockStmt> block) : identifier(identifier), type(std::move(type)), args(std::move(args)), block(std::move(block))
+        FuncDeclarationStmt(std::string identifier, std::unique_ptr<TypeStmt> type, std::vector<std::string> generics, std::vector<std::pair<std::unique_ptr<TypeStmt>, std::string>> args, std::unique_ptr<BlockStmt> block) : identifier(identifier), type(std::move(type)), generics(generics), args(std::move(args)), block(std::move(block))
         {}
     };
     struct ReturnStmt : Stmt
@@ -143,6 +133,28 @@
     {
         std::string from;
         ImportStmt(std::string from) : from(from)
+        {}
+    };
+    struct IfStmt : Stmt
+    {
+        std::vector<std::pair<std::unique_ptr<Expr>, std::unique_ptr<BlockStmt>>> conditions;
+        IfStmt(std::vector<std::pair<std::unique_ptr<Expr>, std::unique_ptr<BlockStmt>>> conditions) : conditions(std::move(conditions))
+        {}
+    };
+    struct WhileStmt : Stmt
+    {
+        std::unique_ptr<Expr> expr;
+        std::unique_ptr<BlockStmt> body;
+        WhileStmt(std::unique_ptr<Expr> expr, std::unique_ptr<BlockStmt> body) : expr(std::move(expr)), body(std::move(body))
+        {}
+    };
+    struct ForStmt : Stmt
+    {
+        std::unique_ptr<TypeStmt> type;
+        std::string ident;
+        std::unique_ptr<Expr> iterable;
+        std::unique_ptr<BlockStmt> block;
+        ForStmt(std::unique_ptr<TypeStmt> type, std::string ident, std::unique_ptr<Expr> iterable, std::unique_ptr<BlockStmt> block) : type(std::move(type)), ident(ident), iterable(std::move(iterable)), block(std::move(block))
         {}
     };
     class Parser
@@ -161,16 +173,23 @@
             std::unique_ptr<Stmt> parseStmt();
             std::unique_ptr<TypeStmt> parseTypeStmt();
             std::unique_ptr<VarDeclarationStmt> parseVarDeclarationStmt();
+            std::unique_ptr<VarAssignmentStmt> parseVarAssignmentStmt();
             std::unique_ptr<FuncDeclarationStmt> parseFuncDeclarationStmt();
+            std::unique_ptr<IfStmt> parseIfStmt();
             std::unique_ptr<ReturnStmt> parseReturnStmt();
             std::unique_ptr<ImportStmt> parseImportStmt();
+            std::unique_ptr<ForStmt> parseForStmt();
+            std::unique_ptr<WhileStmt> parseWhileStmt();
             std::unique_ptr<Expr> parseExpr();
             std::unique_ptr<Expr> parsePrimaryExpr();
             std::unique_ptr<Expr> parseCallExpr();
+            std::unique_ptr<Expr> parseComparativeExpr();
             std::unique_ptr<Expr> parseExponentialExpr();
             std::unique_ptr<Expr> parseMultiplicativeExpr();
             std::unique_ptr<Expr> parseAdditiveExpr();
+            std::pair<std::unique_ptr<Expr>, std::unique_ptr<BlockStmt>> parseIfCondition(bool isElse = false);
             bool isFunctionDeclaration() const;
+            bool isVariableDeclaration() const;
             Token peek(unsigned n) const;
         public:
             Parser(std::vector<Token> tokens, std::string source = "", std::string fileName = "");

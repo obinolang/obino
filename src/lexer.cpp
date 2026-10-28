@@ -29,9 +29,11 @@ const std::uint8_t getKindFromString(const std::string& str)
         {"return", TokenKind::tok_return},
         {"void", TokenKind::tok_predefined_type},
         {"boolean", TokenKind::tok_predefined_type},
+        {"natural", TokenKind::tok_predefined_type},
         {"true", TokenKind::tok_true},
         {"false", TokenKind::tok_false},
-        {"import", TokenKind::tok_import}
+        {"import", TokenKind::tok_import},
+        {"in", TokenKind::tok_in}
     };
     auto it = keywords.find(str);
     if (it != keywords.end())

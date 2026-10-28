@@ -28,7 +28,7 @@
         tok_lt, tok_gt, tok_eq_eq, tok_lt_eq, tok_gt_eq, tok_not, tok_not_eq, tok_and, tok_or,
         tok_indent, tok_dedent, tok_newline,
         tok_if, tok_elseif, tok_else,
-        tok_for, tok_while,
+        tok_for, tok_in, tok_while,
         tok_type, tok_public, tok_private, tok_protected, tok_where,
         tok_return,
         tok_open_paren, tok_closed_paren,
