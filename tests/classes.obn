@@ -1,0 +1,67 @@
+import "@io"
+
+Widget identity(Widget value)
+	return value
+
+T getBoxValue(Box(T) box)(T)
+	return box.get()
+
+type Combined: Left, Right
+	public int total()
+		return Left.score() + Right.score()
+
+type Widget
+	public int value = 5
+	private int secret = 8
+
+	new(int initial)
+		value = initial
+		secret = initial + 3
+
+	public int get()
+		return value
+	public int getSecret()
+		return secret
+	public int read(Other other)
+		return other.get()
+
+type Other
+	public new()
+		return
+
+	public int get()
+		return 11
+
+type Left
+	public int score()
+		return 2
+
+type Right
+	public int score()
+		return 3
+
+type Box(T)
+	public T value = 0
+
+	new(T initial)
+		value = initial
+
+	public T get()
+		return value
+
+type Plain
+	public int value = 4
+
+void main()
+	Widget widget = Widget(17)
+	int result = widget.get()
+	io.println(result)
+	io.println(widget.getSecret())
+	Other other = Other()
+	io.println(widget.read(other))
+	Box(int) box = Box(9)
+	io.println(getBoxValue(box))
+	Plain plain = Plain()
+	io.println(plain.value)
+	Combined combined = Combined()
+	io.println(combined.total())

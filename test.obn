@@ -1,6 +1,0 @@
-import "@io"
-void main()
-    list(int) test = range(5)
-    for int x in test
-        println(x)
-    println(test)

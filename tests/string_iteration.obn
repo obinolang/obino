@@ -1,0 +1,8 @@
+import "@io"
+
+void main()
+	string text = "iterate"
+	string result = ""
+	for string character in text
+		result += character
+	io.println(result)

@@ -23,10 +23,12 @@
     struct Core
     {
         std::unordered_set<std::string> dependencies;
+        std::unordered_set<std::string> inherited_classes;
+        std::unordered_set<std::string> class_fields;
         std::string forward_declarations;
         std::string imports;
         const std::string file;
-        Core(std::string file) : dependencies({}), forward_declarations(""), imports(""), file(file)
+        Core(std::string file) : dependencies({}), inherited_classes({}), class_fields({}), forward_declarations(""), imports(""), file(file)
         {}
         std::string get_result() const;
     };
@@ -54,4 +56,5 @@
     std::string evaluate_var_assignment_stmt(Core& core, std::unique_ptr<VarAssignmentStmt> stmt);
     std::string evaluate_while_stmt(Core& core, std::unique_ptr<WhileStmt> stmt);
     std::string evaluate_for_stmt(Core& core, std::unique_ptr<ForStmt> stmt);
+    std::string evaluate_namespace_stmt(Core& core, std::unique_ptr<NamespaceStmt> stmt);
 #endif

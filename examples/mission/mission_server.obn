@@ -1,0 +1,84 @@
+import "@io"
+import "@http"
+
+int hull = 100
+int fuel = 80
+int crystals = 0
+int scans = 0
+
+string respond(Request request)
+    if request.method == "GET"
+        if request.path == "/"
+            return "STARLING mission control\nGET /status\nPOST /action with scan, mine, repair, launch, or reset"
+        elseif request.path == "/status"
+            if scans >= 3
+                return "STARLING // SIGNAL LOCKED. Use scan, mine, evade, repair, or launch."
+            return "STARLING // SIGNAL SEARCHING. Use scan, mine, evade, repair, or launch."
+        elseif request.path == "/hull"
+            return string(hull)
+        elseif request.path == "/fuel"
+            return string(fuel)
+        elseif request.path == "/crystals"
+            return string(crystals)
+        elseif request.path == "/scans"
+            return string(scans)
+        else
+            return "Unknown route. Try GET /status."
+    elseif request.method == "POST"
+        if request.path != "/action"
+            return "Unknown route. Use POST /action."
+        if request.body == "scan"
+            if fuel < 10
+                return "SCAN FAILED: not enough fuel."
+            fuel = fuel - 10
+            scans = scans + 1
+            if scans >= 3
+                return "LONG-RANGE SIGNAL ACQUIRED! The crew can now attempt launch."
+            return "Scan complete. New sector data shared with every mission client."
+        elseif request.body == "mine"
+            if fuel < 5
+                return "MINING FAILED: not enough fuel."
+            fuel = fuel - 5
+            crystals = crystals + 3
+            return "Mining drone recovered 3 crystals. Resources updated for all clients."
+        elseif request.body == "evade"
+            if fuel < 5
+                return "EVADE FAILED: not enough fuel."
+            fuel = fuel - 5
+            hull = hull - 25
+            return "Solar debris hit the Starling. Repair the hull before launch."
+        elseif request.body == "repair"
+            if crystals < 5
+                return "REPAIR FAILED: collect at least 5 crystals first."
+            if hull >= 100
+                return "REPAIR SKIPPED: hull integrity is already 100%."
+            crystals = crystals - 5
+            hull = hull + 20
+            if hull > 100
+                hull = 100
+            return "Repair complete. The Starling is back in shape."
+        elseif request.body == "launch"
+            if scans < 3
+                return "LAUNCH BLOCKED: acquire the signal with 3 scans first."
+            if fuel < 20
+                return "LAUNCH BLOCKED: collect enough fuel before launch."
+            if hull < 50
+                return "LAUNCH BLOCKED: repair the ship before launch."
+            fuel = fuel - 20
+            return "MISSION COMPLETE! The Starling follows the signal into the unknown."
+        elseif request.body == "reset"
+            hull = 100
+            fuel = 80
+            crystals = 0
+            scans = 0
+            return "Mission reset. A fresh crew is ready."
+        else
+            return "Unknown action. Use scan, mine, repair, launch, or reset."
+    else
+        return "Only GET and POST are supported."
+
+void main()
+    Listener server = Listener("127.0.0.1", 18081)
+    io.println("STARLING mission server: http://127.0.0.1:18081")
+    io.println("Launch mission_client.obn in another terminal to join.")
+    server.listen(respond)

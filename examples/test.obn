@@ -1,3 +1,0 @@
-import "@io"
-void main()
-    println("Your favourite colour is", input("What is your favourite colour? "))

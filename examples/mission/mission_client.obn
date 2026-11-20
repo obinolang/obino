@@ -1,0 +1,41 @@
+import "@io"
+import "@http"
+
+void showTelemetry(string baseUrl, string path, string label)
+    Response telemetry = http.httpRequest("GET", http.httpUrl(baseUrl, path), "", "")
+    if telemetry.error != ""
+        io.println(label, " unavailable:", telemetry.error)
+    else
+        io.println(label, telemetry.body)
+
+void main()
+    string baseUrl = io.inputLine("Mission server URL (e.g. http://127.0.0.1:18081): ")
+    io.println("")
+    io.println("STARLING // DEEP-SPACE RESCUE")
+    io.println("You and every connected client share one mission.")
+    io.println("Scan for the signal, mine crystals, repair, then launch.")
+    io.println("Commands: status, scan, mine, evade, repair, launch, reset, quit")
+    int connected = 1
+    while connected
+        Response current = http.httpRequest("GET", http.httpUrl(baseUrl, "/status"), "", "")
+        if current.error != ""
+            io.println("Connection lost:", current.error)
+            connected = 0
+        else
+            io.println("")
+            io.println("MISSION:", current.body)
+            showTelemetry(baseUrl, "/hull", "Hull:")
+            showTelemetry(baseUrl, "/fuel", "Fuel:")
+            showTelemetry(baseUrl, "/crystals", "Crystals:")
+            showTelemetry(baseUrl, "/scans", "Scans:")
+            string action = io.inputLine("mission> ")
+            if action == "quit"
+                connected = 0
+            elseif action == "status"
+                io.println("Shared status refreshed.")
+            else
+                Response result = http.httpRequest("POST", http.httpUrl(baseUrl, "/action"), action, "Content-Type: text/plain")
+                if result.error != ""
+                    io.println("Action failed:", result.error)
+                else
+                    io.println(result.body)

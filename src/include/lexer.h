@@ -30,11 +30,13 @@
         tok_if, tok_elseif, tok_else,
         tok_for, tok_in, tok_while,
         tok_type, tok_public, tok_private, tok_protected, tok_where,
+        tok_namespace,
         tok_return,
         tok_open_paren, tok_closed_paren,
         tok_open_bracket, tok_closed_bracket,
         tok_comma, tok_dot, tok_colon,
         tok_true, tok_false,
+        tok_break, tok_skip,
         tok_import
     };
     struct Token

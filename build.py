@@ -3,7 +3,7 @@ import platform
 import subprocess
 import sys
 
-def set_persistent_env_var(name, value):
+def set_persistent_env_var(name, value) -> None:
     current_os = platform.system()
     print(f"Setting persistent variable [{name}] to: {value}")
     if current_os == "Windows":
@@ -37,11 +37,11 @@ def set_persistent_env_var(name, value):
 
     os.environ[name] = value
 
-def run_command(command):
+def run_command(command) -> None:
     print(f"Running: {' '.join(command)}")
     subprocess.run(command, check=True)
 
-def main():
+def main() -> None:
     script_dir = os.path.dirname(os.path.abspath(__file__))
     target_path = os.path.join(script_dir, "src", "std")
     set_persistent_env_var("OBN_STD_PATH", target_path)

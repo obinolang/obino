@@ -3,4 +3,4 @@
 dist/
 build/
 .vscode/
-commit*
+*.bat

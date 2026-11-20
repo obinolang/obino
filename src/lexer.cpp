@@ -33,7 +33,16 @@ const std::uint8_t getKindFromString(const std::string& str)
         {"true", TokenKind::tok_true},
         {"false", TokenKind::tok_false},
         {"import", TokenKind::tok_import},
-        {"in", TokenKind::tok_in}
+        {"in", TokenKind::tok_in},
+        {"pair", TokenKind::tok_predefined_type},
+        {"dict", TokenKind::tok_predefined_type},
+        {"or", TokenKind::tok_or},
+        {"and", TokenKind::tok_and},
+        {"not", TokenKind::tok_not},
+        {"namespace", TokenKind::tok_namespace},
+        {"break", TokenKind::tok_break},
+        {"skip", TokenKind::tok_skip},
+        {"oneof", TokenKind::tok_predefined_type}
     };
     auto it = keywords.find(str);
     if (it != keywords.end())
@@ -140,7 +149,7 @@ std::vector<Token> tokenise(const std::string& src, const std::string& fileName)
                     break;
                 }
             }
-            if (pos < srcLength && src.at(pos) != '\n')
+            if (pos < srcLength && src.at(pos) != '\n' && src.at(pos) != '\r')
             {
                 const unsigned currentIndent = indentStack.back();
                 if (indentation > currentIndent)

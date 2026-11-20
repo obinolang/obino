@@ -1,0 +1,27 @@
+import "@binary"
+
+type TokenTypeT
+    public const Byte number = 0
+    public const Byte identifier = 1
+    public const Byte equals = 2
+    public const Byte var = 3
+    public const Byte binaryOperator = 4
+    public const Byte openParen = 5
+    public const Byte closedParen = 6
+    new()
+        //
+
+const TokenTypeT TokenType = TokenTypeT()
+
+type Token
+    public string value
+    public Byte kind
+
+list(Token) tokenise(string srcString)
+    list(Token) tokens = list()(Token)
+    list(string) src = srcString.split("")
+
+    while src.size > 0
+        
+
+    return tokens

@@ -1,0 +1,23 @@
+import "@io"
+
+void main()
+    if 2 ^ 3 ^ 2 == 512
+        io.println("power associativity: PASS")
+    else
+        io.println("power associativity: FAIL")
+    if 0 == 2 < 3
+        io.println("comparison precedence: FAIL")
+    else
+        io.println("comparison precedence: PASS")
+    if -2 ^ 2 == -4
+        io.println("unary precedence: PASS")
+    else
+        io.println("unary precedence: FAIL")
+    if true or false and false
+        io.println("logical precedence: PASS")
+    else
+        io.println("logical precedence: FAIL")
+    if not (true and false)
+        io.println("logical not: PASS")
+    else
+        io.println("logical not: FAIL")

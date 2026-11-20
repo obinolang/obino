@@ -9,34 +9,42 @@
  */
 #ifndef STDLIB_CONVERT_H
     #define STDLIB_CONVERT_H
+    #include <cstdint>
     #include <string>
+    #include <string_view>
     #include <type_traits>
-    template<typename Arg> constexpr std::string _obn_toString(Arg arg)
+    #include <cstdlib>
+    struct ConvertModule
     {
-        return std::to_string(arg);
-    }
-    template<typename Arg> constexpr int _obn_toInt(Arg arg)
-    {
-        if constexpr (std::is_same_v<T, std::string>)
+        template<typename Arg> inline static std::int32_t _obn_toInt(const Arg& arg)
         {
-            return std::stoi(arg);
+            if constexpr (std::is_convertible_v<Arg, std::string_view>)
+            {
+                return static_cast<std::int32_t>(std::stoi(std::string(arg)));
+            }
+            else if constexpr (std::is_convertible_v<Arg, const char*>)
+            {
+                return std::atoi(arg);
+            }
+            else
+            {
+                return static_cast<std::int32_t>(arg);
+            }
         }
-        if constexpr (std::is_same_v<T, const char*> || std::is_same_v<T, char*>)
+        template<typename Arg> inline static double _obn_toFloat(const Arg& arg)
         {
-            return std::atoi(arg);
+            if constexpr (std::is_convertible_v<Arg, std::string_view>)
+            {
+                return std::stod(std::string(arg));
+            }
+            else if constexpr (std::is_convertible_v<Arg, const char*>)
+            {
+                return std::atof(arg);
+            }
+            else
+            {
+                return static_cast<double>(arg);
+            }
         }
-        return static_cast<int>(arg);
-    }
-    template<typename Arg> constexpr double _obn_toFloat(Arg arg)
-    {
-        if constexpr (std::is_same_v<T, std::string>)
-        {
-            return std::stod(arg);
-        }
-        if constexpr (std::is_same_v<T, const char*> || std::is_same_v<T, char*>)
-        {
-            return std::atod(arg);
-        }
-        return static_cast<double>(arg);
-    }
+    } inline constexpr _obn_convert{};
 #endif

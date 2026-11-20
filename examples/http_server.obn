@@ -1,0 +1,23 @@
+import "@io"
+import "@http"
+
+string respond(Request request)
+    if request.method == "GET"
+        if request.path == "/health"
+            return "OK"
+        elseif request.path == "/hello"
+            return "Hello from Obino"
+        else
+            return "Unknown path"
+    elseif request.method == "POST"
+        if request.path == "/echo"
+            return "POST /echo: " + request.body
+        else
+            return "Unknown path"
+    else
+        return "Unsupported method"
+
+void main()
+    Listener server = Listener("127.0.0.1", 18080)
+    io.println("Obino HTTP server listening on http://127.0.0.1:18080")
+    server.listen(respond)

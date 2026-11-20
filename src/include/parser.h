@@ -84,6 +84,20 @@
         CallExpr(std::string name, std::vector<std::unique_ptr<Expr>> args, std::vector<std::unique_ptr<TypeStmt>> generics) : name(name), args(std::move(args)), generics(std::move(generics))
         {}
     };
+    struct MemberExpr : Expr
+    {
+        std::unique_ptr<Expr> parent;
+        std::unique_ptr<Expr> child;
+        MemberExpr(std::unique_ptr<Expr> parent, std::unique_ptr<Expr> child) : parent(std::move(parent)), child(std::move(child))
+        {}
+    };
+    struct UnaryExpr : Expr
+    {
+        std::uint8_t op;
+        std::unique_ptr<Expr> expr;
+        UnaryExpr(std::uint8_t op, std::unique_ptr<Expr> expr) : op(op), expr(std::move(expr))
+        {}
+    };
     struct BlockStmt : Stmt
     {
         std::vector<std::unique_ptr<Stmt>> body;
@@ -157,6 +171,55 @@
         ForStmt(std::unique_ptr<TypeStmt> type, std::string ident, std::unique_ptr<Expr> iterable, std::unique_ptr<BlockStmt> block) : type(std::move(type)), ident(ident), iterable(std::move(iterable)), block(std::move(block))
         {}
     };
+    struct NamespaceStmt : Stmt
+    {
+        std::string name;
+        std::unique_ptr<BlockStmt> block;
+        NamespaceStmt(std::string name, std::unique_ptr<BlockStmt> block) : name(name), block(std::move(block))
+        {}
+    };
+    struct CanBeInClassTypeStmt : Stmt
+    {
+        virtual ~CanBeInClassTypeStmt() = default;
+    };
+    struct ConstructorStmt : CanBeInClassTypeStmt
+    {
+        std::vector<std::pair<std::unique_ptr<TypeStmt>, std::string>> args;
+        std::unique_ptr<BlockStmt> block;
+        ConstructorStmt(std::vector<std::pair<std::unique_ptr<TypeStmt>, std::string>> args, std::unique_ptr<BlockStmt> block) : args(std::move(args)), block(std::move(block))
+        {}
+    };
+    struct PublicStmt : CanBeInClassTypeStmt
+    {
+        std::unique_ptr<Stmt> stmt;
+        PublicStmt(std::unique_ptr<Stmt> stmt) : stmt(std::move(stmt))
+        {}
+    };
+    struct PrivateStmt : CanBeInClassTypeStmt
+    {
+        std::unique_ptr<Stmt> stmt;
+        PrivateStmt(std::unique_ptr<Stmt> stmt) : stmt(std::move(stmt))
+        {}
+    };
+    struct ClassTypeStmt : Stmt
+    {
+        std::string name;
+        std::vector<std::string> generics;
+        std::vector<std::unique_ptr<TypeStmt>> bases;
+        std::vector<std::unique_ptr<CanBeInClassTypeStmt>> stmts;
+        ClassTypeStmt(std::string name, std::vector<std::string> generics, std::vector<std::unique_ptr<TypeStmt>> bases, std::vector<std::unique_ptr<CanBeInClassTypeStmt>> stmts) : name(name), generics(generics), bases(std::move(bases)), stmts(std::move(stmts))
+        {}
+    };
+    struct BreakStmt : Stmt
+    {
+        BreakStmt()
+        {}
+    };
+    struct SkipStmt : Stmt
+    {
+        SkipStmt()
+        {}
+    };
     class Parser
     {
         private:
@@ -180,13 +243,22 @@
             std::unique_ptr<ImportStmt> parseImportStmt();
             std::unique_ptr<ForStmt> parseForStmt();
             std::unique_ptr<WhileStmt> parseWhileStmt();
+            std::unique_ptr<NamespaceStmt> parseNamespaceStmt();
+            std::unique_ptr<Stmt> parseTypeDefinitionStmt();
+            std::unique_ptr<ClassTypeStmt> parseClassTypeStmt(const std::string& name, std::vector<std::string> generics, std::vector<std::unique_ptr<TypeStmt>> bases);
+            std::unique_ptr<ConstructorStmt> parseConstructorStmt();
             std::unique_ptr<Expr> parseExpr();
-            std::unique_ptr<Expr> parsePrimaryExpr();
+            std::unique_ptr<Expr> parseOrExpr();
+            std::unique_ptr<Expr> parseAndExpr();
+            std::unique_ptr<Expr> parseEqualityExpr();
+            std::unique_ptr<Expr> parseMemberExpr();
             std::unique_ptr<Expr> parseCallExpr();
             std::unique_ptr<Expr> parseComparativeExpr();
-            std::unique_ptr<Expr> parseExponentialExpr();
-            std::unique_ptr<Expr> parseMultiplicativeExpr();
             std::unique_ptr<Expr> parseAdditiveExpr();
+            std::unique_ptr<Expr> parseMultiplicativeExpr();
+            std::unique_ptr<Expr> parseExponentialExpr();
+            std::unique_ptr<Expr> parseUnaryExpr();
+            std::unique_ptr<Expr> parsePrimaryExpr();
             std::pair<std::unique_ptr<Expr>, std::unique_ptr<BlockStmt>> parseIfCondition(bool isElse = false);
             bool isFunctionDeclaration() const;
             bool isVariableDeclaration() const;
