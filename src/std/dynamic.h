@@ -1,3 +1,12 @@
+/*
+ * Copyright (c) 2026 Obdotgit
+ *
+ * This program and the accompanying materials are made available under the
+ * terms of the Eclipse Public License 2.0 which is available at
+ * https://eclipse.org.
+ *
+ * SPDX-License-Identifier: EPL-2.0
+ */
 #ifndef STDLIB_DYNAMIC_H
     #define STDLIB_DYNAMIC_H
     #include "default.h"

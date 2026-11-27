@@ -210,6 +210,15 @@
         ClassTypeStmt(std::string name, std::vector<std::string> generics, std::vector<std::unique_ptr<TypeStmt>> bases, std::vector<std::unique_ptr<CanBeInClassTypeStmt>> stmts) : name(name), generics(generics), bases(std::move(bases)), stmts(std::move(stmts))
         {}
     };
+    struct AliasTypeStmt : Stmt
+    {
+        std::string name;
+        std::vector<std::string> generics;
+        std::unique_ptr<TypeStmt> baseType;
+        std::unique_ptr<Expr> whereClause;
+        AliasTypeStmt(std::string name, std::vector<std::string> generics, std::unique_ptr<TypeStmt> baseType, std::unique_ptr<Expr> whereClause) : name(name), generics(generics), baseType(std::move(baseType)), whereClause(std::move(whereClause))
+        {}
+    };
     struct BreakStmt : Stmt
     {
         BreakStmt()
@@ -246,6 +255,7 @@
             std::unique_ptr<NamespaceStmt> parseNamespaceStmt();
             std::unique_ptr<Stmt> parseTypeDefinitionStmt();
             std::unique_ptr<ClassTypeStmt> parseClassTypeStmt(const std::string& name, std::vector<std::string> generics, std::vector<std::unique_ptr<TypeStmt>> bases);
+            std::unique_ptr<AliasTypeStmt> parseAliasTypeStmt(const std::string& name, std::vector<std::string> generics);
             std::unique_ptr<ConstructorStmt> parseConstructorStmt();
             std::unique_ptr<Expr> parseExpr();
             std::unique_ptr<Expr> parseOrExpr();

@@ -1,0 +1,16 @@
+Number identity(Number value)
+	return value
+
+Checked(int) makePositive()
+	return 2
+
+void main()
+	First(int, string) first = 1
+	Checked(int) value = makePositive()
+	Number result = identity(value)
+
+type First(T, U) = T
+type Checked(T) = Positive(T)
+type Positive(T) = T where this > 0
+type Number = BaseNumber
+type BaseNumber = int

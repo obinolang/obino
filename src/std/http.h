@@ -66,6 +66,42 @@
         std::string _obn_path;
         std::string _obn_body;
     };
+    static std::string _obn_content_type_for_path(const std::string& path)
+    {
+        const std::size_t query_start = path.find_first_of("?#");
+        const std::string clean_path = path.substr(0, query_start);
+        const std::size_t extension_start = clean_path.find_last_of('.');
+        const std::size_t directory_separator = clean_path.find_last_of("/\\");
+        if (extension_start == std::string::npos ||
+            (directory_separator != std::string::npos && extension_start < directory_separator))
+        {
+            return "";
+        }
+        std::string extension = clean_path.substr(extension_start);
+        std::transform(extension.begin(), extension.end(), extension.begin(), [](unsigned char ch)
+        {
+            return static_cast<char>(std::tolower(ch));
+        });
+        if (extension == ".html" || extension == ".htm") return "text/html; charset=utf-8";
+        if (extension == ".js" || extension == ".mjs" || extension == ".cjs") return "text/javascript; charset=utf-8";
+        if (extension == ".css") return "text/css; charset=utf-8";
+        if (extension == ".json" || extension == ".map") return "application/json; charset=utf-8";
+        if (extension == ".txt") return "text/plain; charset=utf-8";
+        if (extension == ".xml") return "application/xml; charset=utf-8";
+        if (extension == ".svg") return "image/svg+xml";
+        if (extension == ".png") return "image/png";
+        if (extension == ".jpg" || extension == ".jpeg") return "image/jpeg";
+        if (extension == ".gif") return "image/gif";
+        if (extension == ".webp") return "image/webp";
+        if (extension == ".ico") return "image/vnd.microsoft.icon";
+        if (extension == ".pdf") return "application/pdf";
+        if (extension == ".wasm") return "application/wasm";
+        if (extension == ".woff") return "font/woff";
+        if (extension == ".woff2") return "font/woff2";
+        if (extension == ".mp3") return "audio/mpeg";
+        if (extension == ".mp4") return "video/mp4";
+        return "";
+    }
 #ifdef _WIN32
     struct _obn_WinHttpHandle
     {
@@ -147,6 +183,7 @@
         socket_t client_socket = invalid_socket;
         std::int32_t _obn_status = 0;
         std::string _obn_body;
+        std::string _obn_content_type = "text/html; charset=utf-8";
         std::string _obn_error;
         bool _obn_sent = false;
         void _obn_send()
@@ -171,7 +208,7 @@
                 default: break;
             }
             response_stream << "HTTP/1.1 " << this->_obn_status << ' ' << reason << "\r\n";
-            response_stream << "Content-Type: text/html; charset=utf-8\r\n";
+            response_stream << "Content-Type: " << this->_obn_content_type << "\r\n";
             response_stream << "Content-Length: " << this->_obn_body.length() << "\r\n";
             if (this->_obn_status == 405)
             {
@@ -764,6 +801,11 @@
                 }
                 else if (this->request_handler)
                 {
+                    const std::string content_type = _obn_content_type_for_path(request._obn_path);
+                    if (!content_type.empty())
+                    {
+                        response._obn_content_type = content_type;
+                    }
                     this->request_handler(std::move(request), response);
                 }
                 else

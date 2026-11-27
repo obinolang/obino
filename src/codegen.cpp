@@ -214,6 +214,68 @@ namespace
         }
         return result + ">";
     }
+    std::string alias_template_parameters(const std::vector<std::string>& generics)
+    {
+        if (generics.empty())
+        {
+            return "";
+        }
+        std::string result = "template<";
+        for (std::size_t index = 0; index < generics.size(); ++index)
+        {
+            if (index != 0)
+            {
+                result += ',';
+            }
+            result += "typename _obn_" + generics[index];
+        }
+        return result + ">";
+    }
+    std::string evaluate_alias_type_stmt(Core& core, std::unique_ptr<AliasTypeStmt> stmt)
+    {
+        const std::string baseType = evaluate_type_stmt(core, copy_type_stmt(*stmt->baseType));
+        std::string result = alias_template_parameters(stmt->generics) + "using _obn_" + stmt->name + "=";
+        if (stmt->whereClause)
+        {
+            const std::string predicateName = "_obn_where_" + stmt->name;
+            result = alias_template_parameters(stmt->generics) + "inline constexpr auto " + predicateName + "=[](" + baseType + "&_obn_this){return " + evaluate_expr(core, std::move(stmt->whereClause)) + ";};" + result;
+            result += "WhereClause<" + baseType + "," + predicateName;
+            if (!stmt->generics.empty())
+            {
+                result += "<";
+                for (std::size_t index = 0; index < stmt->generics.size(); ++index)
+                {
+                    if (index != 0)
+                    {
+                        result += ',';
+                    }
+                    result += "_obn_" + stmt->generics[index];
+                }
+                result += ">";
+            }
+            result += ">";
+        }
+        else
+        {
+            result += baseType;
+        }
+        return result + ";";
+    }
+    void collect_alias_dependencies(const TypeStmt& type, const std::unordered_map<std::string, std::size_t>& aliasIndices, const std::unordered_set<std::string>& genericNames, std::vector<std::size_t>& dependencies)
+    {
+        if (genericNames.find(type.name) == genericNames.end())
+        {
+            const auto alias = aliasIndices.find(type.name);
+            if (alias != aliasIndices.end())
+            {
+                dependencies.push_back(alias->second);
+            }
+        }
+        for (const auto& generic : type.generics)
+        {
+            collect_alias_dependencies(*generic, aliasIndices, genericNames, dependencies);
+        }
+    }
     std::string evaluate_class_func_decl_stmt(Core& core, std::unique_ptr<FuncDeclarationStmt> stmt, const ClassTypeStmt& classStmt, std::string& methodDefinitions)
     {
         std::string content;
@@ -353,7 +415,14 @@ namespace
             }
             else if (auto privateMember = dynamic_cast<PrivateStmt*>(wrappedMember.get()))
             {
-                result += "private:";
+                if (dynamic_cast<VarDeclarationStmt*>(privateMember->stmt.get()))
+                {
+                    result += "protected:";
+                }
+                else
+                {
+                    result += "private:";
+                }
                 member = std::move(privateMember->stmt);
             }
             if (member)
@@ -393,6 +462,8 @@ std::string generate(Core& core, BlockStmt block, bool first = true)
     std::string classMethodDefinitions;
     std::unordered_map<std::string, std::size_t> classIndices;
     std::vector<ClassTypeStmt*> classes;
+    std::unordered_map<std::string, std::size_t> aliasIndices;
+    std::vector<AliasTypeStmt*> aliases;
     res.reserve(block.body.size() * 16);
     if (first)
     {
@@ -406,6 +477,48 @@ std::string generate(Core& core, BlockStmt block, bool first = true)
             classIndices.emplace(classStmt->name, index);
             core.forward_declarations += class_forward_declaration(*classStmt);
         }
+        else if (auto aliasStmt = dynamic_cast<AliasTypeStmt*>(block.body[index].get()))
+        {
+            aliases.push_back(aliasStmt);
+            aliasIndices.emplace(aliasStmt->name, index);
+        }
+    }
+    std::vector<std::size_t> orderedAliases;
+    std::vector<unsigned char> aliasVisitStates(block.body.size(), 0);
+    const auto visitAlias = [&](const auto& visitAliasRef, std::size_t index) -> void
+    {
+        if (aliasVisitStates[index] == 2 || aliasVisitStates[index] == 1)
+        {
+            return;
+        }
+        aliasVisitStates[index] = 1;
+        const auto* aliasStmt = dynamic_cast<const AliasTypeStmt*>(block.body[index].get());
+        std::unordered_set<std::string> genericNames(aliasStmt->generics.begin(), aliasStmt->generics.end());
+        std::vector<std::size_t> dependencies;
+        collect_alias_dependencies(*aliasStmt->baseType, aliasIndices, genericNames, dependencies);
+        for (const std::size_t dependency : dependencies)
+        {
+            if (aliasVisitStates[dependency] != 1)
+            {
+                visitAliasRef(visitAliasRef, dependency);
+            }
+        }
+        aliasVisitStates[index] = 2;
+        orderedAliases.push_back(index);
+    };
+    for (const AliasTypeStmt* aliasStmt : aliases)
+    {
+        const auto aliasIndex = aliasIndices.find(aliasStmt->name);
+        if (aliasIndex != aliasIndices.end())
+        {
+            visitAlias(visitAlias, aliasIndex->second);
+        }
+    }
+    for (const std::size_t index : orderedAliases)
+    {
+        auto* aliasStmt = dynamic_cast<AliasTypeStmt*>(block.body[index].get());
+        block.body[index].release();
+        core.forward_declarations += evaluate_alias_type_stmt(core, std::unique_ptr<AliasTypeStmt>(aliasStmt));
     }
     for (const auto& statement : block.body)
     {
@@ -538,6 +651,10 @@ std::string evaluate_stmt(Core& core, std::unique_ptr<Stmt> stmt)
         std::string methodDefinitions;
         const std::string classDefinition = evaluate_class_type_stmt(core, std::unique_ptr<ClassTypeStmt>(type), methodDefinitions);
         return classDefinition + methodDefinitions;
+    }
+    else if (dynamic_cast<AliasTypeStmt*>(stmt.get()))
+    {
+        return "";
     }
     else if (auto brk = dynamic_cast<BreakStmt*>(stmt.get()))
     {
@@ -746,7 +863,7 @@ std::string evaluate_while_stmt(Core& core, std::unique_ptr<WhileStmt> stmt)
 }
 std::string evaluate_for_stmt(Core& core, std::unique_ptr<ForStmt> stmt)
 {
-    return "for(const " + evaluate_type_stmt(core, std::move(stmt->type)) + "&_obn_" + stmt->ident + ":" + evaluate_expr(core, std::move(stmt->iterable)) + "){" + evaluate_stmt(core, std::move(stmt->block)) + '}';
+    return "\n#pragma omp simd\nfor(const " + evaluate_type_stmt(core, std::move(stmt->type)) + "&_obn_" + stmt->ident + ":" + evaluate_expr(core, std::move(stmt->iterable)) + "){" + evaluate_stmt(core, std::move(stmt->block)) + '}';
 }
 std::string evaluate_call_expr(Core &core, CallExpr *expr)
 {

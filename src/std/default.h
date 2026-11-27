@@ -14,6 +14,7 @@
     #include <cstdlib>
     #include <cstdio>
     #include <cstddef>
+    #include <execution>
     #include <functional>
     #include <iterator>
     #include <memory>
@@ -26,9 +27,6 @@
     #include <variant>
     #include <vector>
     #ifdef _WIN32
-        #ifndef WIN32_LEAN_AND_MEAN
-            #define WIN32_LEAN_AND_MEAN
-        #endif
         #include <windows.h>
         #define _CRT_SECURE_NO_WARNINGS
     #endif
@@ -113,7 +111,15 @@
                 this->sync_capacity();
                 return item;
             }
-            inline T _obn_at(std::size_t index) const
+            inline T& _obn_at(std::size_t index)
+            {
+                if (index >= this->values.size())
+                {
+                    _obn_throw("Item of index " + std::to_string(index) + " does not exist!");
+                }
+                return this->values[index];
+            }
+            inline const T& _obn_at(std::size_t index) const
             {
                 if (index >= this->values.size())
                 {
@@ -200,6 +206,85 @@
                     _obn_throw("Item of index " + std::to_string(this->_obn_size - index) + " does not exist!");
                 }
                 return this->_obn_at(this->_obn_size - index);
+            }
+            inline void _obn_swap(std::size_t index1, std::size_t index2)
+            {
+                const T temp = this->_obn_at(index2);
+                this->_obn_at(index2) = this->_obn_at(index1);
+                this->_obn_at(index1) = temp;
+            }
+            template<typename U = T, std::enable_if_t<std::is_arithmetic_v<U> && std::is_same_v<U, T>, int> = 0> inline double _obn_sum()
+            {
+                struct CompensatedSum
+                {
+                    double sum = 0.0;
+                    double err = 0.0;
+                    void add(double x) noexcept
+                    {
+                        double t = this->sum + x;
+                        if (std::abs(this->sum) >= std::abs(x))
+                        {
+                            this->err += (this->sum - t) + x;
+                        }
+                        else
+                        {
+                            this->err += (x - t) + this->sum;
+                        }
+                        this->sum = t;
+                    }
+                    double result() const noexcept
+                    {
+                        return this->sum + this->err;
+                    }
+                };
+                const std::size_t n = this->_obn_size;
+                if (n == 0) return 0;
+                constexpr std::size_t BLOCK_SIZE = 4096;
+                const std::size_t numBlocks = (n + BLOCK_SIZE - 1) / BLOCK_SIZE;
+                std::vector<CompensatedSum> blockResults(numBlocks);
+                std::for_each(blockResults.begin(), blockResults.end(), [&](CompensatedSum& blockRes)
+                    {
+                        std::size_t blockIdx = &blockRes - blockResults.data();
+                        std::size_t start = blockIdx * BLOCK_SIZE;
+                        std::size_t end = (start + BLOCK_SIZE < n) ? start + BLOCK_SIZE : n;
+                        CompensatedSum lane0, lane1, lane2, lane3;
+                        std::size_t i = start;
+                        for (; i + 4 <= end; i += 4)
+                        {
+                            lane0.add(this->values[i]);
+                            lane1.add(this->values[i + 1]);
+                            lane2.add(this->values[i + 2]);
+                            lane3.add(this->values[i + 3]);
+                        }
+                        for (; i < end; ++i)
+                        {
+                            lane0.add(this->values[i]);
+                        }
+                        blockRes.add(lane0.sum);
+                        blockRes.add(lane0.err);
+                        blockRes.add(lane1.sum);
+                        blockRes.add(lane1.err);
+                        blockRes.add(lane2.sum);
+                        blockRes.add(lane2.err);
+                        blockRes.add(lane3.sum);
+                        blockRes.add(lane3.err);
+                    }
+                );
+                CompensatedSum total;
+                for (const CompensatedSum& b : blockResults)
+                {
+                    total.add(b.sum);
+                    total.add(b.err);
+                }
+                return total.result();
+            }
+            template<typename U = T, std::enable_if_t<std::is_arithmetic_v<U> && std::is_same_v<U, T>, int> = 0> inline double _obn_mean()
+            {
+                return this->_obn_sum() / this->_obn_size;
+            }
+            inline operator const _obn_string&() const
+            {
+                return this->_obn_toString();
             }
             friend std::ostream& operator<<(std::ostream& os, const _obn_list<T>& list)
             {
@@ -650,7 +735,7 @@
     #else
         constexpr std::uint8_t _obn_system = _obn_os._obn_other;
     #endif
-    constexpr _obn_string _obn_nullchar = "\0";
+    const _obn_string _obn_nullchar = "\0";
     template<typename... Types> class _obn_oneof
     {
         private:
@@ -694,4 +779,74 @@
                 return std::move(this->opt).value();
             }
     };
+    template<typename T, auto... Predicates> class WhereClause
+    {
+        private:
+            T value;
+            static constexpr bool check(T& v)
+            {
+                return (Predicates(v) && ...);
+            }
+        public:
+            constexpr WhereClause(T val) : value(std::move(val))
+            {
+                if (!check(this->value))
+                {
+                    _obn_throw("Where clause constraint violated!");
+                }
+            }
+            template<typename U> requires (!std::same_as<std::remove_cvref_t<U>, WhereClause>) && std::convertible_to<U, T> constexpr WhereClause(U&& val) : value(std::forward<U>(val))
+            {
+                if (!check(this->value))
+                {
+                    _obn_throw("Where clause constraint violated!");
+                }
+            }
+            operator T() const noexcept { return this->value; }
+            operator T&() noexcept { return this->value; }
+            operator const T&() const noexcept { return this->value; }
+    };
+    /*
+    class _obn_BigInt
+    {
+        private:
+            bool negative;
+            std::vector<std::uint64_t> digits;
+            void removeLeadingZeros()
+            {
+                while (this->digits.size() > 1 && this->digits.back() == 0)
+                {
+                    this->digits.pop_back();
+                }
+                if (this->digits.size() == 1 && digits[0] == 0)
+                {
+                    this->negative = false;
+                }
+            }
+            std::int8_t compareAbsolute(const _obn_BigInt& other) const
+            {
+                if (this->digits.size() > other.digits.size())
+                {
+                    return 1;
+                }
+                if (this->digits.size() < other.digits.size())
+                {
+                    return -1;
+                }
+                std::size_t prev = this->digits.size();
+                for (std::size_t i = this->digits.size() - 1; i < prev; --i)
+                {
+                    prev = i;
+                    if (this->digits[i] > other.digits[i])
+                    {
+                        return 1;
+                    }
+                    if (this->digits[i] < other.digits[i])
+                    {
+                        return -1;
+                    }
+                }
+            }
+    };
+    */
 #endif

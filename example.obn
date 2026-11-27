@@ -1,9 +1,0 @@
-import "@io"
-import "@time"
-void main()
-    io.print(clear)
-    const Time start = Time()
-    while true
-        const Time now = Time()
-        const string message = "This program has been active for " + ((now.seconds - start.seconds) + (now.nanoseconds - start.nanoseconds) / 1000000000.0) + " seconds!"
-        io.print(clear + message)

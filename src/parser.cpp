@@ -918,6 +918,17 @@ std::unique_ptr<ConstructorStmt> Parser::parseConstructorStmt()
     }
     return withLocation(std::make_unique<ConstructorStmt>(std::move(args), std::move(block)), start, this->source, this->fileName);
 }
+std::unique_ptr<AliasTypeStmt> Parser::parseAliasTypeStmt(const std::string& name, std::vector<std::string> generics)
+{
+    this->advance();
+    std::unique_ptr<TypeStmt> base = this->parseTypeStmt();
+    if (this->currentTokenKind() == TokenKind::tok_where)
+    {
+        this->advance();
+        return std::make_unique<AliasTypeStmt>(AliasTypeStmt{name, generics, std::move(base), this->parseExpr()});
+    }
+    return std::make_unique<AliasTypeStmt>(AliasTypeStmt{name, generics, std::move(base), nullptr});
+}
 std::unique_ptr<Stmt> Parser::parseTypeDefinitionStmt()
 {
     const Token start = this->advance();
@@ -943,8 +954,7 @@ std::unique_ptr<Stmt> Parser::parseTypeDefinitionStmt()
     }
     if (this->currentTokenKind() == TokenKind::tok_eq)
     {
-        // TODO: add type Name = T format
-        return withLocation(std::make_unique<Stmt>(Stmt{}), start, this->source, this->fileName);
+        return withLocation(this->parseAliasTypeStmt(name, generics), start, this->source, this->fileName);
     }
     std::vector<std::unique_ptr<TypeStmt>> bases;
     if (this->currentTokenKind() == TokenKind::tok_colon)

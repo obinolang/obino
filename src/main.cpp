@@ -237,7 +237,7 @@ int main(int argc, char** argv)
     {
         std::fprintf(stderr, "Generated temporary C++: %s\n", temporarySourcePath.c_str());
     }
-    std::string command = compiler_command() + " -fno-exceptions -std=c++20 -Os -flto -ffunction-sections -fdata-sections";
+    std::string command = compiler_command() + " -fno-exceptions -std=c++23 -Os -flto -ffunction-sections -fdata-sections -Wno-unknown-pragmas";
     const std::string stdIncludePath = standard_include_path(argv[0]);
     if (!stdIncludePath.empty())
     {
