@@ -91,9 +91,27 @@ namespace
         }
         return "";
     }
+    bool configure_standard_include_path(const std::string& executablePath)
+    {
+        const std::string includePath = standard_include_path(executablePath);
+        if (includePath.empty())
+        {
+            return true;
+        }
+        #ifdef _WIN32
+            return _putenv_s("OBN_STD_PATH", includePath.c_str()) == 0;
+        #else
+            return setenv("OBN_STD_PATH", includePath.c_str(), 1) == 0;
+        #endif
+    }
 }
 int main(int argc, char** argv)
 {
+    if (!configure_standard_include_path(argv[0]))
+    {
+        std::fprintf(stderr, "Could not configure the standard library path.\n");
+        return 1;
+    }
     if (argc < 2)
     {
         std::fprintf(stderr, "Usage: %s <source-file> [-o <output>] [-n] [-s]\n", argv[0]);
