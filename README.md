@@ -13,10 +13,10 @@ Obino is a compiled, high-level, general-purpose programming language. The core 
 ### Prerequisites
 To build and run Obino, ensure you have the following installed:
 * A modern **C++ compiler** supporting C++20 or later (`GCC`, `Clang`, or `MSVC`)
-* **CMake** (v3.15+)
-* *(Windows Only)* **Visual Studio Build Tools** with the "Desktop development with C++" workload active
+* *(only when manually building)* **CMake** (v3.15+)
+* *(Windows only)* **Visual Studio Build Tools** with the "Desktop development with C++" workload active
 
-### Building the Compiler
+### Building the Compiler Manually
 Run the bootstrap build script from the project root:
 
 ```sh
@@ -51,26 +51,30 @@ directory.
 
 ---
 
+### Installing Without Building
+
+To install Obino without manual building, you can use [the Obino release page](https://github.com/obinolang/obino/releases) to install a ZIP archive of the executable and the standard library. Installation information is listed in the text of the release.
+
 ## Usage
 
 Compile an Obino source file (`.obn`) into a native executable using the following syntax:
 
 ```sh
 # Compiles to the default target (a.exe or a.out)
-dist/Release/obino examples/test.obn
+obino examples/test.obn
 
 # Compiles to a custom output name using short or long flags
-dist/Release/obino examples/test.obn -o hello.exe
-dist/Release/obino examples/test.obn --output hello.exe
+obino examples/test.obn -o hello.exe
+obino examples/test.obn --output hello.exe
 
 # Emits generated C++ to examples/test.cpp without compiling an executable
-dist/Release/obino examples/test.obn --noexe
+obino examples/test.obn --noexe
 
 # Reports the input and generated files while compiling
-dist/Release/obino examples/test.obn --steps
+obino examples/test.obn --steps
 
 # Combine flags; -o selects the C++ file when --noexe is enabled
-dist/Release/obino examples/test.obn -n -s -o generated.cpp
+obino examples/test.obn -n -s -o generated.cpp
 ```
 
 `-n` / `--noexe` saves the generated C++ next to the source file with a `.cpp`
