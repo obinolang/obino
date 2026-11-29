@@ -24,9 +24,9 @@
         {
             if (character == '-')
             {
-                if (index != 0) break;
+                if (index != 0 || natural) break;
             }
-            else if (natural && character == '+')
+            else if (character == '+')
             {
                 if (index != 0) break;
             }
@@ -35,7 +35,7 @@
                 if (hasPassedDot) break;
                 hasPassedDot = true;
             }
-            if (!(character >= '0' && character <= '9')) break;
+            else if (!(character >= '0' && character <= '9')) break;
             ++index;
         }
         if (index == str.length()) return;
