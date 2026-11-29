@@ -128,6 +128,7 @@ def publish_github_release(
     branch: str,
     assets: list[Path],
     description: str,
+    overwrite: bool,
 ) -> None:
     gh = shutil.which("gh")
     if gh is None:
@@ -136,6 +137,44 @@ def publish_github_release(
     tag = release_tag(version)
     description = description.strip()
     notes = f"{description}\n\n{RELEASE_NOTES}" if description else RELEASE_NOTES
+    if overwrite:
+        existing_release = subprocess.run(
+            [gh, "release", "view", tag, "--repo", repository],
+            capture_output=True,
+            text=True,
+        )
+        if existing_release.returncode == 0:
+            run_command([
+                gh,
+                "release",
+                "upload",
+                tag,
+                *(str(asset) for asset in assets),
+                "--clobber",
+                "--repo",
+                repository,
+            ])
+            run_command([
+                gh,
+                "release",
+                "edit",
+                tag,
+                "--title",
+                f"Obino {tag}",
+                "--notes",
+                notes,
+                "--repo",
+                repository,
+            ])
+            return
+        detail = f"{existing_release.stdout}\n{existing_release.stderr}".lower()
+        if "release not found" not in detail and "http 404" not in detail:
+            raise RuntimeError(
+                existing_release.stderr.strip()
+                or existing_release.stdout.strip()
+                or f"Could not check whether GitHub release {tag} exists."
+            )
+
     run_command([
         gh,
         "release",
@@ -159,6 +198,7 @@ def dispatch_all_platform_builds(
     version: str,
     clean: bool,
     description: str,
+    overwrite: bool,
 ) -> None:
     gh = shutil.which("gh")
     if gh is None:
@@ -252,7 +292,7 @@ def dispatch_all_platform_builds(
             shutil.copy2(downloaded_files[f"{archive_name}.sha256"], dist_dir / f"{archive_name}.sha256")
 
     bundles = create_release_bundles(dist_dir, expected_names)
-    publish_github_release(root_dir, version, branch, bundles, description)
+    publish_github_release(root_dir, version, branch, bundles, description, overwrite)
     print(f"\nAll platform packages downloaded to: {dist_dir}")
 
 
@@ -288,6 +328,11 @@ def main() -> None:
         help="Custom description displayed at the top of the GitHub release notes",
     )
     parser.add_argument(
+        "--overwrite",
+        action="store_true",
+        help="Replace assets and update notes when the GitHub release version already exists",
+    )
+    parser.add_argument(
         "--arch",
         type=normalize_arch,
         default=None,
@@ -308,10 +353,14 @@ def main() -> None:
         if args.arch is not None:
             parser.error("--arch can only be used with --local; the default builds all platforms.")
         try:
-            dispatch_all_platform_builds(root_dir, dist_dir, args.version, args.clean, args.desc)
+            dispatch_all_platform_builds(
+                root_dir, dist_dir, args.version, args.clean, args.desc, args.overwrite
+            )
         except (RuntimeError, subprocess.CalledProcessError) as exc:
             parser.error(str(exc))
         return
+    if args.overwrite:
+        parser.error("--overwrite can only be used when publishing all platform builds.")
 
     current_os = platform.system()
     os_settings = {

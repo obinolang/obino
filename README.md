@@ -37,6 +37,13 @@ Add a custom introduction to the release notes with `--desc`:
 python package.py --version 0.0.0-α --desc "A short custom release description."
 ```
 
+To publish the same version again, add `--overwrite` to replace the existing
+release assets and update its title and notes:
+
+```sh
+python package.py --version 0.0.0-α --overwrite
+```
+
 This dispatches the GitHub Actions matrix, waits for completion, verifies
 checksums, downloads ZIP or `.tar.gz` packages into `dist/`, and publishes a
 GitHub release tagged with the version (for example, `v0.0.0-α`). Each release

@@ -805,6 +805,8 @@
             operator T() const noexcept { return this->value; }
             operator T&() noexcept { return this->value; }
             operator const T&() const noexcept { return this->value; }
+            operator _obn_string() const noexcept { return std::to_string(this->value); }
+            template<typename U> requires std::is_convertible_v<const T&, U> operator U() const noexcept(std::is_nothrow_convertible_v<const T&, U>) { return this->value; }
     };
     // TODO: _obn_BigInt implementation
     /*
