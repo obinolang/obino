@@ -58,11 +58,7 @@ def normalize_version(version: str) -> str:
 
 
 def release_tag(version: str) -> str:
-    if version.endswith("α"):
-        return "alpha-release"
-    if version.endswith("β"):
-        return "beta-release"
-    return "release"
+    return f"v{version}"
 
 
 def compute_sha256(file_path: Path) -> str:

@@ -39,12 +39,11 @@ python package.py --version 0.0.0-α --desc "A short custom release description.
 
 This dispatches the GitHub Actions matrix, waits for completion, verifies
 checksums, downloads ZIP or `.tar.gz` packages into `dist/`, and publishes a
-GitHub release. Versions ending in `α` publish to `alpha-release`; versions
-ending in `β` publish to `beta-release`; all other versions publish to
-`release`. Each release asset is a ZIP bundle containing the platform archive
-and its `.sha256` checksum. It requires the GitHub CLI (`gh`), an authenticated
-GitHub session (`gh auth login`), a pushed current branch, and the workflow on
-the repository's default branch.
+GitHub release tagged with the version (for example, `v0.0.0-α`). Each release
+asset is a ZIP bundle containing the platform archive and its `.sha256`
+checksum. It requires the GitHub CLI (`gh`), an authenticated GitHub session
+(`gh auth login`), a pushed current branch, and the workflow on the repository's
+default branch.
 The matrix builds Windows, Linux, and macOS for x86_64 and ARM64, plus a
 universal macOS package. Pushing a `v*` version tag also publishes the packages
 as a GitHub release.
