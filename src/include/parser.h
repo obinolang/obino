@@ -121,10 +121,10 @@
     };
     struct VarAssignmentStmt : Stmt
     {
-        std::string identifier;
+        std::unique_ptr<Expr> target;
         std::uint8_t op;
         std::unique_ptr<Expr> value;
-        VarAssignmentStmt(std::string identifier, std::uint8_t op, std::unique_ptr<Expr> value) : identifier(identifier), op(op), value(std::move(value))
+        VarAssignmentStmt(std::unique_ptr<Expr> target, std::uint8_t op, std::unique_ptr<Expr> value) : target(std::move(target)), op(op), value(std::move(value))
         {}
     };
     struct FuncDeclarationStmt : Stmt
@@ -245,7 +245,7 @@
             std::unique_ptr<Stmt> parseStmt();
             std::unique_ptr<TypeStmt> parseTypeStmt();
             std::unique_ptr<VarDeclarationStmt> parseVarDeclarationStmt();
-            std::unique_ptr<VarAssignmentStmt> parseVarAssignmentStmt();
+            std::unique_ptr<VarAssignmentStmt> parseVarAssignmentStmt(std::unique_ptr<Expr> target);
             std::unique_ptr<FuncDeclarationStmt> parseFuncDeclarationStmt();
             std::unique_ptr<IfStmt> parseIfStmt();
             std::unique_ptr<ReturnStmt> parseReturnStmt();

@@ -1,0 +1,9 @@
+import "@io"
+
+void main()
+    list(int) values = list(2, 4, 6)
+    natural index = 0
+    for int value in values
+        values.at(index) = value * 2
+        index += 1
+    io.println(values)

@@ -25,16 +25,20 @@ python build.py
 *This will automatically generate a release-optimised build and place the executable inside the `dist/` directory.*
 
 ### Creating Release Packages
-Build packages for every supported OS and architecture with:
+Build and publish packages for every supported OS and architecture with:
 
 ```sh
-python package.py --version alpha.0.0
+python package.py --version 0.0.0-α
 ```
 
 This dispatches the GitHub Actions matrix, waits for completion, verifies
-checksums, and downloads ZIP or `.tar.gz` packages into `dist/`. It requires
-the GitHub CLI (`gh`), an authenticated GitHub session (`gh auth login`), a
-pushed current branch, and the workflow on the repository's default branch.
+checksums, downloads ZIP or `.tar.gz` packages into `dist/`, and publishes a
+GitHub release. Versions ending in `α` publish to `alpha-release`; versions
+ending in `β` publish to `beta-release`; all other versions publish to
+`release`. Each release asset is a ZIP bundle containing the platform archive
+and its `.sha256` checksum. It requires the GitHub CLI (`gh`), an authenticated
+GitHub session (`gh auth login`), a pushed current branch, and the workflow on
+the repository's default branch.
 The matrix builds Windows, Linux, and macOS for x86_64 and ARM64, plus a
 universal macOS package. Pushing a `v*` version tag also publishes the packages
 as a GitHub release.
@@ -42,7 +46,7 @@ as a GitHub release.
 To build only for the current host:
 
 ```sh
-python package.py --local --version alpha.0.0
+python package.py --local --version 0.0.0-α
 ```
 
 Each archive includes the compiler and standard library in a layout that lets

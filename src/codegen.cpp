@@ -808,7 +808,7 @@ std::string evaluate_binary_expr(Core& core, BinaryExpr* expr)
 }
 std::string evaluate_var_assignment_stmt(Core& core, std::unique_ptr<VarAssignmentStmt> stmt)
 {
-    std::string result = "_obn_" + stmt->identifier;
+    std::string result = evaluate_expr(core, std::move(stmt->target));
     switch (stmt->op)
     {
         case TokenKind::tok_eq:

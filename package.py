@@ -7,9 +7,13 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 from pathlib import Path
 
 BINARY_BASE_NAME = "obino"
+RELEASE_NOTES = """Attached are ZIP bundles for macOS (x64 / ARM64 / Universal), Linux (x64 / ARM64), and Windows (x64 / ARM64). Each bundle contains a `.sha256` checksum and a platform archive (`.zip` for Windows or `.tar.gz` for Linux / macOS). The platform archive contains `LICENSE`, `README.md`, the final `bin/obino` executable, and the standard library in `src/std/`.
+
+After installation, extract the platform archive from the main ZIP bundle, place the extracted directory somewhere you will remember, and make its `bin/` and `src/std/` folders part of your PATH environment variable, or the equivalent."""
 
 
 def run_command(command: list[str]) -> None:
@@ -35,13 +39,30 @@ def normalize_arch(machine: str) -> str:
 
 
 def normalize_version(version: str) -> str:
-    if re.fullmatch(r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?", version):
+    if re.fullmatch(
+        r"v\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+|-[αβ])?(?:\+[0-9A-Za-z.-]+)?[αβ]?",
+        version,
+    ):
         version = version[1:]
-    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}", version) or version.endswith("."):
+    version_body = version[:-1] if version.endswith(("α", "β")) else version
+    if (
+        len(version) > 64
+        or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}", version_body)
+        or version_body.endswith(".")
+    ):
         raise argparse.ArgumentTypeError(
-            "Version must be 1-64 letters, digits, dots, underscores, plus signs, or hyphens."
+            "Version must be 1-64 letters, digits, dots, underscores, plus signs, or hyphens, "
+            "optionally ending in Greek alpha or beta."
         )
     return version
+
+
+def release_tag(version: str) -> str:
+    if version.endswith("α"):
+        return "alpha-release"
+    if version.endswith("β"):
+        return "beta-release"
+    return "release"
 
 
 def compute_sha256(file_path: Path) -> str:
@@ -87,6 +108,50 @@ def expected_archive_names(version: str) -> set[str]:
         f"{BINARY_BASE_NAME}-v{version}-{os_label}-{arch}{extensions[archive_format]}"
         for os_label, arch, archive_format in builds
     }
+
+
+def create_release_bundles(dist_dir: Path, archive_names: set[str]) -> list[Path]:
+    assets_dir = dist_dir / "release-assets"
+    assets_dir.mkdir(parents=True, exist_ok=True)
+    bundles = []
+    for archive_name in sorted(archive_names):
+        archive = dist_dir / archive_name
+        checksum = dist_dir / f"{archive_name}.sha256"
+        bundle_base = archive_name.removesuffix(".tar.gz").removesuffix(".zip")
+        bundle = assets_dir / f"{bundle_base}-bundle.zip"
+        with zipfile.ZipFile(bundle, "w", compression=zipfile.ZIP_DEFLATED) as output:
+            output.write(archive, archive.name)
+            output.write(checksum, checksum.name)
+        bundles.append(bundle)
+    return bundles
+
+
+def publish_github_release(
+    root_dir: Path,
+    version: str,
+    branch: str,
+    assets: list[Path],
+) -> None:
+    gh = shutil.which("gh")
+    if gh is None:
+        raise RuntimeError("Publishing the release requires GitHub CLI ('gh').")
+    repository = github_repository(root_dir)
+    tag = release_tag(version)
+    run_command([
+        gh,
+        "release",
+        "create",
+        tag,
+        *(str(asset) for asset in assets),
+        "--repo",
+        repository,
+        "--target",
+        branch,
+        "--title",
+        f"Obino {tag}",
+        "--notes",
+        RELEASE_NOTES,
+    ])
 
 
 def dispatch_all_platform_builds(
@@ -186,6 +251,8 @@ def dispatch_all_platform_builds(
             shutil.copy2(downloaded_files[archive_name], dist_dir / archive_name)
             shutil.copy2(downloaded_files[f"{archive_name}.sha256"], dist_dir / f"{archive_name}.sha256")
 
+    bundles = create_release_bundles(dist_dir, expected_names)
+    publish_github_release(root_dir, version, branch, bundles)
     print(f"\nAll platform packages downloaded to: {dist_dir}")
 
 
@@ -213,7 +280,7 @@ def main() -> None:
         "--version",
         type=normalize_version,
         default="0.1.0",
-        help="Package version (for example, alpha.0.0 or 1.2.3)",
+        help="Package version (for example, 0.0.0-alpha, 0.0.0-beta, or 1.2.3; Greek suffixes also supported)",
     )
     parser.add_argument(
         "--arch",

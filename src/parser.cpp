@@ -9,6 +9,30 @@
  */
 #include "include/parser.h"
 #include "include/error.h"
+namespace
+{
+    bool isAssignmentOperator(std::uint8_t kind)
+    {
+        switch (kind)
+        {
+            case TokenKind::tok_eq:
+            case TokenKind::tok_plus_eq:
+            case TokenKind::tok_minus_eq:
+            case TokenKind::tok_star_eq:
+            case TokenKind::tok_slash_eq:
+            case TokenKind::tok_percent_eq:
+            case TokenKind::tok_caret_eq:
+            case TokenKind::tok_hash_eq:
+                return true;
+            default:
+                return false;
+        }
+    }
+    bool isAssignableExpression(const Expr* expr)
+    {
+        return dynamic_cast<const SymbolExpr*>(expr) != nullptr || dynamic_cast<const MemberExpr*>(expr) != nullptr;
+    }
+}
 std::string sourceLineSnippet(const std::string& source, unsigned line)
 {
     if (source.empty())
@@ -604,10 +628,11 @@ std::unique_ptr<WhileStmt> Parser::parseWhileStmt()
     while (this->currentTokenKind() != TokenKind::tok_dedent && this->currentTokenKind() != TokenKind::tok_eof)
     {
         std::unique_ptr<Stmt> statement = this->parseStmt();
-        if (statement)
+        if (!statement)
         {
-            body.push_back(std::move(statement));
+            break;
         }
+        body.push_back(std::move(statement));
     }
     if (this->currentTokenKind() == TokenKind::tok_dedent)
     {
@@ -630,10 +655,11 @@ std::unique_ptr<ForStmt> Parser::parseForStmt()
     while (this->currentTokenKind() != TokenKind::tok_dedent && this->currentTokenKind() != TokenKind::tok_eof)
     {
         std::unique_ptr<Stmt> statement = this->parseStmt();
-        if (statement)
+        if (!statement)
         {
-            body.push_back(std::move(statement));
+            break;
         }
+        body.push_back(std::move(statement));
     }
     if (this->currentTokenKind() == TokenKind::tok_dedent)
     {
@@ -769,16 +795,18 @@ std::unique_ptr<ImportStmt> Parser::parseImportStmt()
         importPath.empty() ? "" : importPath.substr(1)
     }), start, this->source, this->fileName);
 }
-std::unique_ptr<VarAssignmentStmt> Parser::parseVarAssignmentStmt()
+std::unique_ptr<VarAssignmentStmt> Parser::parseVarAssignmentStmt(std::unique_ptr<Expr> target)
 {
-    const Token start = this->advance();
+    const unsigned line = target->line;
+    const unsigned column = target->column;
+    const std::string snippet = target->snippet;
     const std::uint8_t op = this->advance().kind;
     std::unique_ptr<Expr> expr = this->parseExpr();
     return withLocation(std::make_unique<VarAssignmentStmt>(VarAssignmentStmt{
-        start.value,
+        std::move(target),
         op,
         std::move(expr)
-    }), start, this->source, this->fileName);
+    }), line, column, snippet, this->fileName);
 }
 std::unique_ptr<NamespaceStmt> Parser::parseNamespaceStmt()
 {
@@ -796,9 +824,14 @@ std::unique_ptr<NamespaceStmt> Parser::parseNamespaceStmt()
     this->advance();
     this->advance();
     std::vector<std::unique_ptr<Stmt>> body = {};
-    while (this->currentTokenKind() != TokenKind::tok_dedent)
+    while (this->currentTokenKind() != TokenKind::tok_dedent && this->currentTokenKind() != TokenKind::tok_eof)
     {
-        body.push_back(this->parseStmt());
+        std::unique_ptr<Stmt> statement = this->parseStmt();
+        if (!statement)
+        {
+            break;
+        }
+        body.push_back(std::move(statement));
     }
     return withLocation(std::make_unique<NamespaceStmt>(NamespaceStmt{
         name,
@@ -854,7 +887,7 @@ std::unique_ptr<ClassTypeStmt> Parser::parseClassTypeStmt(const std::string& nam
         if (!member)
         {
             error(1, ErrorType::err_unexpected_token, "Expected a member declaration after its visibility modifier.", current.col, current.row, this->currentLineSnippet(), this->fileName);
-            continue;
+            break;
         }
         if (isPublic)
         {
@@ -907,10 +940,11 @@ std::unique_ptr<ConstructorStmt> Parser::parseConstructorStmt()
             continue;
         }
         std::unique_ptr<Stmt> statement = this->parseStmt();
-        if (statement)
+        if (!statement)
         {
-            block->body.push_back(std::move(statement));
+            break;
         }
+        block->body.push_back(std::move(statement));
     }
     if (this->currentTokenKind() == TokenKind::tok_dedent)
     {
@@ -1033,26 +1067,22 @@ std::unique_ptr<Stmt> Parser::parseStmt()
             {
                 return this->parseVarDeclarationStmt();
             }
-            switch (this->peek(1).kind)
-            {
-                case TokenKind::tok_eq:
-                case TokenKind::tok_plus_eq:
-                case TokenKind::tok_minus_eq:
-                case TokenKind::tok_star_eq:
-                case TokenKind::tok_slash_eq:
-                case TokenKind::tok_percent_eq:
-                case TokenKind::tok_caret_eq:
-                case TokenKind::tok_hash_eq:
-                    return this->parseVarAssignmentStmt();
-                default:
-                    break;
-            }
         default:
         {
             std::unique_ptr<Expr> expr = this->parseExpr();
             if (!expr)
             {
                 return nullptr;
+            }
+            if (isAssignmentOperator(this->currentTokenKind()))
+            {
+                if (!isAssignableExpression(expr.get()))
+                {
+                    const Token current = this->currentToken();
+                    error(1, ErrorType::err_unexpected_token, "Invalid assignment target.", current.col, current.row, this->currentLineSnippet(), this->fileName);
+                    return nullptr;
+                }
+                return this->parseVarAssignmentStmt(std::move(expr));
             }
             const unsigned line = expr->line;
             const unsigned column = expr->column;
