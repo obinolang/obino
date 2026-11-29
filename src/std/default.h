@@ -806,47 +806,88 @@
             operator T&() noexcept { return this->value; }
             operator const T&() const noexcept { return this->value; }
     };
+    // TODO: _obn_BigInt implementation
     /*
     class _obn_BigInt
     {
         private:
-            bool negative;
-            std::vector<std::uint64_t> digits;
-            void removeLeadingZeros()
+            _obn_string val;
+            bool positive;
+            bool is_valid_number(const std::string& num)
             {
-                while (this->digits.size() > 1 && this->digits.back() == 0)
+                for (const char digit : num)
                 {
-                    this->digits.pop_back();
+                    if (digit < '0' || digit > '9') return false;
                 }
-                if (this->digits.size() == 1 && digits[0] == 0)
-                {
-                    this->negative = false;
-                }
+                return true;
             }
-            std::int8_t compareAbsolute(const _obn_BigInt& other) const
+            void strip_leading_zeroes()
             {
-                if (this->digits.size() > other.digits.size())
+                std::size_t i;
+                for (i = 0; i < this->val.size(); ++i)
                 {
-                    return 1;
+                    if (this->val[i] != '0') break;
                 }
-                if (this->digits.size() < other.digits.size())
-                {
-                    return -1;
-                }
-                std::size_t prev = this->digits.size();
-                for (std::size_t i = this->digits.size() - 1; i < prev; --i)
-                {
-                    prev = i;
-                    if (this->digits[i] > other.digits[i])
-                    {
-                        return 1;
-                    }
-                    if (this->digits[i] < other.digits[i])
-                    {
-                        return -1;
-                    }
-                }
+                if (i == this->val.size()) this->val = "0";
+                else this->val = this->val.substr(i);
             }
+        public:
+            _obn_BigInt()
+            {
+                this->val = "0";
+                this->positive = true;
+            }
+            _obn_BigInt(const _obn_BigInt& num)
+            {
+                this->val = num.val;
+                this->positive = num.positive;
+            }
+            _obn_BigInt(const std::int64_t& num)
+            {
+                this->val = std::to_string(num);
+                if (num < 0)
+                {
+                    this->positive = false;
+                    this->val.erase(0, 1);
+                }
+                else this->positive = true;
+            }
+            _obn_BigInt(const std::uint64_t& num)
+            {
+                this->positive = true;
+                this->val = std::to_string(num);
+            }
+            _obn_BigInt(const _obn_string& num)
+            {
+                if (num[0] == '+' or num[0] == '-')
+                {
+                    std::string magnitude = num.substr(1);
+                    if (this->is_valid_number(magnitude))
+                    {
+                        this->val = magnitude;
+                        this->positive = num[0];
+                    }
+                    else
+                    {
+                        _obn_throw("String \"" + num + "\" is not a valid integer and therefore could not be converted to BigInt!");
+                    }
+                }
+                else
+                {
+                    if (this->is_valid_number(num))
+                    {
+                        this->val = num;
+                        this->positive = '+';
+                    }
+                    else
+                    {
+                        _obn_throw("String \"" + num + "\" is not a valid integer and therefore could not be converted to BigInt!");
+                    }
+                }
+                this->strip_leading_zeroes();
+            }
+            _obn_BigInt& operator=(const _obn_BigInt&)
+            {}
     };
     */
 #endif
