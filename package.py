@@ -131,12 +131,15 @@ def publish_github_release(
     version: str,
     branch: str,
     assets: list[Path],
+    description: str,
 ) -> None:
     gh = shutil.which("gh")
     if gh is None:
         raise RuntimeError("Publishing the release requires GitHub CLI ('gh').")
     repository = github_repository(root_dir)
     tag = release_tag(version)
+    description = description.strip()
+    notes = f"{description}\n\n{RELEASE_NOTES}" if description else RELEASE_NOTES
     run_command([
         gh,
         "release",
@@ -150,7 +153,7 @@ def publish_github_release(
         "--title",
         f"Obino {tag}",
         "--notes",
-        RELEASE_NOTES,
+        notes,
     ])
 
 
@@ -159,6 +162,7 @@ def dispatch_all_platform_builds(
     dist_dir: Path,
     version: str,
     clean: bool,
+    description: str,
 ) -> None:
     gh = shutil.which("gh")
     if gh is None:
@@ -252,7 +256,7 @@ def dispatch_all_platform_builds(
             shutil.copy2(downloaded_files[f"{archive_name}.sha256"], dist_dir / f"{archive_name}.sha256")
 
     bundles = create_release_bundles(dist_dir, expected_names)
-    publish_github_release(root_dir, version, branch, bundles)
+    publish_github_release(root_dir, version, branch, bundles, description)
     print(f"\nAll platform packages downloaded to: {dist_dir}")
 
 
@@ -283,6 +287,11 @@ def main() -> None:
         help="Package version (for example, 0.0.0-alpha, 0.0.0-beta, or 1.2.3; Greek suffixes also supported)",
     )
     parser.add_argument(
+        "--desc",
+        default="",
+        help="Custom description displayed at the top of the GitHub release notes",
+    )
+    parser.add_argument(
         "--arch",
         type=normalize_arch,
         default=None,
@@ -303,7 +312,7 @@ def main() -> None:
         if args.arch is not None:
             parser.error("--arch can only be used with --local; the default builds all platforms.")
         try:
-            dispatch_all_platform_builds(root_dir, dist_dir, args.version, args.clean)
+            dispatch_all_platform_builds(root_dir, dist_dir, args.version, args.clean, args.desc)
         except (RuntimeError, subprocess.CalledProcessError) as exc:
             parser.error(str(exc))
         return

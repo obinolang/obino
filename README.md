@@ -31,6 +31,12 @@ Build and publish packages for every supported OS and architecture with:
 python package.py --version 0.0.0-α
 ```
 
+Add a custom introduction to the release notes with `--desc`:
+
+```sh
+python package.py --version 0.0.0-α --desc "A short custom release description."
+```
+
 This dispatches the GitHub Actions matrix, waits for completion, verifies
 checksums, downloads ZIP or `.tar.gz` packages into `dist/`, and publishes a
 GitHub release. Versions ending in `α` publish to `alpha-release`; versions
