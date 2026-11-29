@@ -24,11 +24,11 @@
         {
             if (character == '-')
             {
-                if (index != 0 || natural) break;
+                if (index != 0 || natural || str.length() == 1) break;
             }
             else if (character == '+')
             {
-                if (index != 0) break;
+                if (index != 0 || str.length() == 1) break;
             }
             else if (floatingPoint && character == '.')
             {
