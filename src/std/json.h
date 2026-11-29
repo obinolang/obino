@@ -21,6 +21,10 @@
             using Array = _obn_list<_obn_JsonValue>;
             using Object = _obn_dict<_obn_string, _obn_JsonValue>;
             _obn_oneof<std::monostate, _obn_string, bool, double, Array, Object> _obn_value;
+            _obn_string _obn_toString() const
+            {
+                return this->_obn_value._obn_toString();
+            }
         };
         class _obn_JsonParser
         {
@@ -153,6 +157,10 @@
                 {}
                 ~_obn_JsonParser()
                 {}
+                inline _obn_string _obn_toString() const
+                {
+                    return this->source;
+                }
                 inline _obn_JsonValue _obn_parse()
                 {
                     this->whitespace();

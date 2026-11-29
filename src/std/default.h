@@ -498,6 +498,10 @@
         {}
         _obn_string(std::string&& value) noexcept : std::string(std::move(value))
         {}
+        inline _obn_string _obn_toString() const
+        {
+            return _obn_string(*this);
+        }
         struct CharProxy
         {
             char value;
@@ -506,6 +510,10 @@
                 return value;
             }
             operator _obn_string() const
+            {
+                return _obn_string(1, value);
+            }
+            _obn_string _obn_toString() const
             {
                 return _obn_string(1, value);
             }
@@ -628,9 +636,25 @@
     {
         static _obn_string stringify(const T& value)
         {
-            if constexpr (std::is_same_v<T, std::string>)
+            if constexpr (std::is_same_v<T, bool>)
+            {
+                return value ? "true" : "false";
+            }
+            else if constexpr (std::is_same_v<T, std::string>)
             {
                 return value;
+            }
+            else if constexpr (requires { value._obn_toString(); })
+            {
+                return value._obn_toString();
+            }
+            else if constexpr (requires { value._obn_to_string(); })
+            {
+                return value._obn_to_string();
+            }
+            else if constexpr (requires { value.to_string(); })
+            {
+                return value.to_string();
             }
             else if constexpr (std::is_convertible_v<T, std::string>)
             {
@@ -705,6 +729,15 @@
                 this->_obn_first = first;
                 this->_obn_second = second;
             }
+            inline _obn_string _obn_toString() const
+            {
+                _obn_string result = "(";
+                result += _obn_stringifier<K>::stringify(this->_obn_first);
+                result += ", ";
+                result += _obn_stringifier<V>::stringify(this->_obn_second);
+                result += ")";
+                return result;
+            }
     };
     template<typename K, typename V> using _obn_dict = _obn_list<_obn_pair<K, V>>;
     template<typename T> constexpr decltype(auto) deref(T&& value) noexcept
@@ -752,6 +785,21 @@
             {
                 return std::get<T>(std::move(this->variant));
             }
+            inline _obn_string _obn_toString() const
+            {
+                return std::visit([](const auto& value) -> _obn_string
+                {
+                    using Value = std::decay_t<decltype(value)>;
+                    if constexpr (std::is_same_v<Value, std::monostate>)
+                    {
+                        return "null";
+                    }
+                    else
+                    {
+                        return _obn_stringifier<Value>::stringify(value);
+                    }
+                }, this->variant);
+            }
     };
     typedef std::nullopt_t _obn_NullT;
     const std::nullopt_t _obn_null = std::nullopt;
@@ -777,6 +825,22 @@
             inline operator T() &&
             {
                 return std::move(this->opt).value();
+            }
+            template<typename U> requires std::is_convertible_v<const T&, U> operator U() const& noexcept(std::is_nothrow_convertible_v<const T&, U>) 
+            {
+                return this->opt.value();
+            }
+            template<typename U> requires std::is_convertible_v<T&&, U> operator U() && noexcept(std::is_nothrow_convertible_v<T&&, U>)
+            {
+                return std::move(this->opt).value();
+            }
+            inline _obn_string _obn_toString() const
+            {
+                if (!this->opt.has_value())
+                {
+                    return "null";
+                }
+                return _obn_stringifier<T>::stringify(this->opt.value());
             }
     };
     template<typename T, auto... Predicates> class WhereClause
@@ -806,7 +870,9 @@
             operator T&() noexcept { return this->value; }
             operator const T&() const noexcept { return this->value; }
             operator _obn_string() const noexcept { return std::to_string(this->value); }
+            _obn_string _obn_toString() const noexcept { return std::to_string(this->value); }
             template<typename U> requires std::is_convertible_v<const T&, U> operator U() const noexcept(std::is_nothrow_convertible_v<const T&, U>) { return this->value; }
+            template<typename U> requires std::is_convertible_v<T&&, U> operator U() && noexcept(std::is_nothrow_convertible_v<T&&, U>) { return std::move(this->value); }
     };
     // TODO: _obn_BigInt implementation
     /*

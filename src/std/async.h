@@ -9,6 +9,7 @@
  */
 #ifndef STDLIB_ASYNC_H
     #define STDLIB_ASYNC_H
+    #include "default.h"
     #include <chrono>
     #include <future>
     #include <functional>
@@ -37,6 +38,12 @@
                 decltype(auto) _obn_get()
                 {
                     return this->result.get();
+                }
+                _obn_string _obn_toString() const
+                {
+                    return this->result.wait_for(std::chrono::seconds(0)) == std::future_status::ready
+                        ? _obn_string("complete")
+                        : _obn_string("pending");
                 }
         };
         template<typename Callable, typename... Args> static auto _obn_async(Callable&& call, Args&&... args)

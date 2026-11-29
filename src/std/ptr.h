@@ -9,6 +9,7 @@
  */
 #ifndef STDLIB_LOWLEVEL_H
     #define STDLIB_LOWLEVEL_H
+    #include "default.h"
     #include <utility>
     template<typename T> class _obn_Ptr
     {
@@ -41,6 +42,14 @@
             operator T&() const noexcept
             {
                 return *this->internal;
+            }
+            _obn_string _obn_toString() const
+            {
+                if (this->internal == nullptr)
+                {
+                    return "null";
+                }
+                return _obn_stringifier<T>::stringify(*this->internal);
             }
             const _obn_Ptr& operator*()
             {

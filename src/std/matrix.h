@@ -224,6 +224,10 @@
                 result += "]";
                 return result;
             }
+            inline _obn_string _obn_toString() const
+            {
+                return this->_obn_to_string();
+            }
             friend std::ostream& operator<<(std::ostream& stream, const _obn_Matrix<T>& matrix)
             {
                 stream << matrix._obn_to_string();

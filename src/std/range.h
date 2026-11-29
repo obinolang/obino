@@ -184,6 +184,10 @@
             {
                 return "[" + std::to_string(this->_obn_lower) + ", " + std::to_string(this->_obn_upper) + "]";
             }
+            inline _obn_string _obn_toString() const
+            {
+                return this->_obn_to_string();
+            }
             friend std::ostream& operator<<(std::ostream& stream, const _obn_Range<T>& range)
             {
                 stream << range._obn_to_string();

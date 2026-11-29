@@ -25,7 +25,7 @@
         {
         private:
             struct std::timespec ts;
-            inline void get_tm_data(struct std::tm& res, std::int32_t offset)
+            inline void get_tm_data(struct std::tm& res, std::int32_t offset) const
             {
                 std::time_t sec = (std::time_t)(this->_obn_seconds + offset);
                 #ifdef _WIN32
@@ -174,6 +174,28 @@
                 struct std::tm res;
                 this->get_tm_data(res, offset);
                 return res.tm_sec;
+            }
+            _obn_string _obn_toString() const
+            {
+                struct std::tm res;
+                this->get_tm_data(res, this->_obn_offset);
+                const auto two_digits = [](std::uint32_t value)
+                {
+                    const std::string text = std::to_string(value);
+                    return text.size() == 1 ? "0" + text : text;
+                };
+                std::string result = std::to_string(res.tm_year + 1900);
+                result += "-";
+                result += two_digits(res.tm_mon + 1);
+                result += "-";
+                result += two_digits(res.tm_mday);
+                result += "T";
+                result += two_digits(res.tm_hour);
+                result += ":";
+                result += two_digits(res.tm_min);
+                result += ":";
+                result += two_digits(res.tm_sec);
+                return result;
             }
         };
     } inline constexpr _obn_time{};

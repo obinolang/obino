@@ -33,6 +33,20 @@
                 s[3] = this->rotl(s[3], 45);
                 return result;
             }
+            _obn_string _obn_toString() const
+            {
+                _obn_string result = "[";
+                for (std::size_t i = 0; i < 4; ++i)
+                {
+                    if (i != 0)
+                    {
+                        result += ", ";
+                    }
+                    result += std::to_string(this->s[i]);
+                }
+                result += "]";
+                return result;
+            }
         };
         static Xoshiro256ss createSeededRNG()
         {

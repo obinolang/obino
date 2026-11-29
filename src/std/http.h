@@ -65,6 +65,10 @@
         std::string _obn_method;
         std::string _obn_path;
         std::string _obn_body;
+        std::string _obn_toString() const
+        {
+            return this->_obn_method + " " + this->_obn_path;
+        }
     };
     static std::string _obn_content_type_for_path(const std::string& path)
     {
@@ -176,6 +180,10 @@
         _obn_TemporaryDirectory& operator=(const _obn_TemporaryDirectory&) = delete;
         _obn_TemporaryDirectory() : path()
         {}
+        std::string _obn_toString() const
+        {
+            return this->path.string();
+        }
     };
 #endif
     struct _obn_Response
@@ -186,6 +194,14 @@
         std::string _obn_content_type = "text/html; charset=utf-8";
         std::string _obn_error;
         bool _obn_sent = false;
+        std::string _obn_toString() const
+        {
+            if (!this->_obn_error.empty())
+            {
+                return this->_obn_error;
+            }
+            return std::to_string(this->_obn_status) + " " + this->_obn_body;
+        }
         void _obn_send()
         {
             if (this->_obn_sent)
@@ -820,6 +836,10 @@
             {
                 this->ip_address = ip_address;
                 this->port = port;
+            }
+            std::string _obn_toString() const
+            {
+                return this->ip_address + ":" + std::to_string(this->port);
             }
             ~_obn_Listener()
             {

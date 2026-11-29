@@ -228,6 +228,36 @@
                 {
                     return this->ptr != nullptr;
                 }
+                _obn_string _obn_toString() const
+                {
+                    if (!this->ptr)
+                    {
+                        return "null";
+                    }
+                    if (*this->type == typeid(bool)) return this->get<bool>() ? "true" : "false";
+                    if (*this->type == typeid(char)) return _obn_string(1, this->get<char>());
+                    if (*this->type == typeid(signed char)) return std::to_string(this->get<signed char>());
+                    if (*this->type == typeid(unsigned char)) return std::to_string(this->get<unsigned char>());
+                    if (*this->type == typeid(short)) return std::to_string(this->get<short>());
+                    if (*this->type == typeid(unsigned short)) return std::to_string(this->get<unsigned short>());
+                    if (*this->type == typeid(int)) return std::to_string(this->get<int>());
+                    if (*this->type == typeid(unsigned int)) return std::to_string(this->get<unsigned int>());
+                    if (*this->type == typeid(long)) return std::to_string(this->get<long>());
+                    if (*this->type == typeid(unsigned long)) return std::to_string(this->get<unsigned long>());
+                    if (*this->type == typeid(long long)) return std::to_string(this->get<long long>());
+                    if (*this->type == typeid(unsigned long long)) return std::to_string(this->get<unsigned long long>());
+                    if (*this->type == typeid(std::int32_t)) return std::to_string(this->get<std::int32_t>());
+                    if (*this->type == typeid(std::uint32_t)) return std::to_string(this->get<std::uint32_t>());
+                    if (*this->type == typeid(float)) return std::to_string(this->get<float>());
+                    if (*this->type == typeid(double)) return std::to_string(this->get<double>());
+                    if (*this->type == typeid(long double)) return std::to_string(static_cast<double>(this->get<long double>()));
+                    if (*this->type == typeid(std::string)) return this->get<std::string>();
+                    if (*this->type == typeid(_obn_string)) return this->get<_obn_string>();
+                    _obn_string result = "dynamic(";
+                    result += this->type->name();
+                    result += ")";
+                    return result;
+                }
         };
     };
     inline constexpr DynamicModule _obn_dynamic{};

@@ -281,6 +281,10 @@
                     }
                     return str;
                 }
+                inline _obn_string _obn_toString() const
+                {
+                    return this->_obn_name;
+                }
         };
         class _obn_Folder
         {
@@ -312,6 +316,10 @@
                 inline _obn_list<_obn_File&> _obn_list() const
                 {
                     return _obn_listFolder(this->_obn_name);
+                }
+                inline _obn_string _obn_toString() const
+                {
+                    return this->_obn_name;
                 }
         };
     } inline constexpr _obn_file{};
